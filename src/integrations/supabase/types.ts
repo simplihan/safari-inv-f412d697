@@ -473,6 +473,21 @@ export type Database = {
         }
         Relationships: []
       }
+      registration_settings: {
+        Row: {
+          enabled: boolean
+          id: boolean
+        }
+        Insert: {
+          enabled?: boolean
+          id?: boolean
+        }
+        Update: {
+          enabled?: boolean
+          id?: boolean
+        }
+        Relationships: []
+      }
       reminders: {
         Row: {
           created_at: string
@@ -613,21 +628,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      auto_add_lunch_breaks: { Args: never; Returns: undefined }
       auto_close_stale_breaks: { Args: never; Returns: undefined }
       cleanup_old_audit_logs: { Args: never; Returns: undefined }
       cleanup_old_break_logs: { Args: never; Returns: undefined }
       cleanup_old_login_events: { Args: never; Returns: undefined }
       cleanup_old_messages: { Args: never; Returns: undefined }
-      delete_email: {
-        Args: { message_id: number; queue_name: string }
-        Returns: boolean
-      }
-      email_queue_dispatch: { Args: never; Returns: undefined }
-      enqueue_email: {
-        Args: { payload: Json; queue_name: string }
-        Returns: number
-      }
       get_email_by_sgc: { Args: { _sgc: string }; Returns: string }
+      get_registration_enabled: { Args: never; Returns: boolean }
       has_edit_permission: {
         Args: {
           _perm: Database["public"]["Enums"]["app_permission"]
@@ -682,23 +690,6 @@ export type Database = {
           user_id: string
         }[]
       }
-      move_to_dlq: {
-        Args: {
-          dlq_name: string
-          message_id: number
-          payload: Json
-          source_queue: string
-        }
-        Returns: number
-      }
-      read_email_batch: {
-        Args: { batch_size: number; queue_name: string; vt: number }
-        Returns: {
-          message: Json
-          msg_id: number
-          read_ct: number
-        }[]
-      }
       registration_identity_taken: {
         Args: { _mobile: string; _sgc: string }
         Returns: {
@@ -708,6 +699,10 @@ export type Database = {
       }
       set_offline: { Args: never; Returns: undefined }
       set_online: { Args: never; Returns: undefined }
+      set_registration_enabled: {
+        Args: { _enabled: boolean }
+        Returns: boolean
+      }
       touch_last_seen: { Args: never; Returns: undefined }
     }
     Enums: {
