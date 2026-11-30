@@ -8,6 +8,13 @@
       "when": 1796019664500,
       "tag": "0000_common_dashboard_all_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796039195297,
+      "tag": "0001_edit_perm_requires_approved_and_lock_identity_check",
+      "breakpoints": true
     }
   ]
 }
