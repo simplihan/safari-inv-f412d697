@@ -53,10 +53,10 @@ function Monitoring() {
   const [timeline, setTimeline] = useState<any[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [startTarget, setStartTarget] = useState<Row | null>(null);
-  const [startReason, setStartReason] = useState<string>("Break");
+  const [startReason, setStartReason] = useState<string>("Tea Break");
   const [startRemarks, setStartRemarks] = useState("");
   const [editTarget, setEditTarget] = useState<any | null>(null);
-  const [editReason, setEditReason] = useState<string>("Break");
+  const [editReason, setEditReason] = useState<string>("Tea Break");
   const [editRemarks, setEditRemarks] = useState("");
   const [editOut, setEditOut] = useState("");
   const [editIn, setEditIn] = useState("");
@@ -79,7 +79,7 @@ function Monitoring() {
 
   const openStart = (r: Row) => {
     setStartTarget(r);
-    setStartReason("Break");
+    setStartReason("Tea Break");
     setStartRemarks("");
   };
 

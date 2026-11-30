@@ -52,12 +52,8 @@ function Common() {
   const load = async () => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
-    const { data: logs } = await supabase
-      .from("break_logs")
-      .select("*")
-      .gte("out_time", start.toISOString())
-      .order("out_time", { ascending: false });
-    const filteredLogs = ((logs ?? []) as Row[]).filter((l) => visibleIds.has(l.user_id));
+    const { data: logs } = await (supabase.rpc as any)("list_common_activity", { _since: start.toISOString() });
+    const filteredLogs = (logs ?? []) as Row[];
     const ids = Array.from(new Set(filteredLogs.map((l: any) => l.user_id)));
     const { data: profs } = ids.length
       ? await supabase.rpc("list_directory")
@@ -77,11 +73,8 @@ function Common() {
     else if (period === "week") { start.setDate(now.getDate() - 6); start.setHours(0, 0, 0, 0); days = 7; }
     else { start.setDate(now.getDate() - 29); start.setHours(0, 0, 0, 0); days = 30; }
     setChartDuty(DUTY_MIN_PER_DAY * days);
-    const { data: logs } = await supabase
-      .from("break_logs").select("*")
-      .gte("out_time", start.toISOString())
-      .order("out_time", { ascending: false });
-    const list = ((logs ?? []) as Row[]).filter((l) => visibleIds.has(l.user_id));
+    const { data: logs } = await (supabase.rpc as any)("list_common_activity", { _since: start.toISOString() });
+    const list = (logs ?? []) as Row[];
     // Hydrate profiles for everyone in this chart range so the user picker
     // never shows "Unknown".
     const ids = Array.from(new Set(list.map((l) => l.user_id)));

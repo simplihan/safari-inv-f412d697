@@ -657,6 +657,26 @@ export type Database = {
         }
         Returns: boolean
       }
+      list_common_activity: {
+        Args: { _since: string }
+        Returns: {
+          created_at: string
+          duration_minutes: number | null
+          id: string
+          in_time: string | null
+          out_time: string
+          reason: Database["public"]["Enums"]["break_reason"]
+          remarks: string | null
+          status: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "break_logs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       list_department_report_recipients: {
         Args: never
         Returns: {
