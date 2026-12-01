@@ -24,6 +24,7 @@ export type Database = {
           id: string
           payload: Json | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -56,6 +57,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_minutes?: number | null
@@ -90,6 +92,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -117,6 +120,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           department: string
           enabled?: boolean
@@ -142,6 +146,7 @@ export type Database = {
           status: string
           template_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -174,6 +179,7 @@ export type Database = {
           transactional_email_ttl_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_email_ttl_minutes?: number
           batch_size?: number
@@ -202,6 +208,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -232,6 +239,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           country?: string
@@ -271,6 +279,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           browser?: string | null
           created_at?: string
@@ -299,6 +308,7 @@ export type Database = {
           message_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           hidden_at?: string
           message_id: string
@@ -330,6 +340,7 @@ export type Database = {
           reply_to_id: string | null
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -366,6 +377,7 @@ export type Database = {
           read_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           notification_id: string
           read_at?: string
@@ -398,6 +410,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -422,6 +435,107 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_requests: {
+        Row: {
+          admin_note: string | null
+          amount_qar: number
+          created_at: string
+          duration_days: number
+          id: string
+          payment_method: string
+          plan_id: string
+          plan_name: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          screenshot_url: string | null
+          status: string
+          transaction_id: string
+          user_email: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          amount_qar?: number
+          created_at?: string
+          duration_days?: number
+          id?: string
+          payment_method: string
+          plan_id: string
+          plan_name?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          screenshot_url?: string | null
+          status?: string
+          transaction_id: string
+          user_email?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          amount_qar?: number
+          created_at?: string
+          duration_days?: number
+          id?: string
+          payment_method?: string
+          plan_id?: string
+          plan_name?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          screenshot_url?: string | null
+          status?: string
+          transaction_id?: string
+          user_email?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_requests_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_settings: {
+        Row: {
+          id: string
+          ooredoo_number: string
+          ooredoo_qr_url: string
+          updated_at: string
+          upi_id: string
+          upi_note: string | null
+          upi_qr_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          ooredoo_number?: string
+          ooredoo_qr_url?: string
+          updated_at?: string
+          upi_id?: string
+          upi_note?: string | null
+          upi_qr_url?: string
+        }
+        Update: {
+          id?: string
+          ooredoo_number?: string
+          ooredoo_qr_url?: string
+          updated_at?: string
+          upi_id?: string
+          upi_note?: string | null
+          upi_qr_url?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           birth_date: string | null
@@ -439,6 +553,7 @@ export type Database = {
           status: Database["public"]["Enums"]["user_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           birth_date?: string | null
           created_at?: string
@@ -478,6 +593,7 @@ export type Database = {
           enabled: boolean
           id: boolean
         }
+        ComputedFields: never
         Insert: {
           enabled?: boolean
           id?: boolean
@@ -500,6 +616,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           done?: boolean
@@ -524,6 +641,43 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_plans: {
+        Row: {
+          badge_text: string | null
+          description: string
+          duration_days: number
+          features: NonNullable<Json>
+          id: string
+          is_active: boolean
+          name: string
+          price_qar: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          badge_text?: string | null
+          description?: string
+          duration_days: number
+          features?: NonNullable<Json>
+          id: string
+          is_active?: boolean
+          name: string
+          price_qar: number
+          updated_at?: string
+        }
+        Update: {
+          badge_text?: string | null
+          description?: string
+          duration_days?: number
+          features?: NonNullable<Json>
+          id?: string
+          is_active?: boolean
+          name?: string
+          price_qar?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       suppressed_emails: {
         Row: {
           created_at: string
@@ -532,6 +686,7 @@ export type Database = {
           metadata: Json | null
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -555,6 +710,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           department: string
@@ -580,6 +736,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           access_level?: Database["public"]["Enums"]["permission_level"]
           created_at?: string
@@ -609,6 +766,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -623,19 +781,73 @@ export type Database = {
         }
         Relationships: []
       }
+      user_subscriptions: {
+        Row: {
+          expires_at: string | null
+          plan_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string | null
+          plan_id?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string | null
+          plan_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      auto_add_lunch_breaks: { Args: never; Returns: undefined }
-      auto_close_stale_breaks: { Args: never; Returns: undefined }
-      cleanup_old_audit_logs: { Args: never; Returns: undefined }
-      cleanup_old_break_logs: { Args: never; Returns: undefined }
-      cleanup_old_login_events: { Args: never; Returns: undefined }
-      cleanup_old_messages: { Args: never; Returns: undefined }
+      auto_add_lunch_breaks: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      auto_close_stale_breaks: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_old_audit_logs: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_old_break_logs: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_old_login_events: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_old_messages: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_email_by_sgc: { Args: { _sgc: string }; Returns: string }
-      get_registration_enabled: { Args: never; Returns: boolean }
+      get_registration_enabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       has_edit_permission: {
         Args: {
           _perm: Database["public"]["Enums"]["app_permission"]
@@ -678,21 +890,21 @@ export type Database = {
         }
       }
       list_department_report_recipients: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           monthly_report_recipients: string
         }[]
       }
       list_departments_public: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           name: string
         }[]
       }
       list_directory: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           birth_date: string
           department: string
@@ -705,7 +917,7 @@ export type Database = {
         }[]
       }
       list_visible_user_ids: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           user_id: string
         }[]
@@ -717,13 +929,39 @@ export type Database = {
           sgc_taken: boolean
         }[]
       }
-      set_offline: { Args: never; Returns: undefined }
-      set_online: { Args: never; Returns: undefined }
+      review_payment_request: {
+        Args: { _decision: string; _note?: string; _request_id: string }
+        Returns: {
+          admin_note: string | null
+          amount_qar: number
+          created_at: string
+          duration_days: number
+          id: string
+          payment_method: string
+          plan_id: string
+          plan_name: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          screenshot_url: string | null
+          status: string
+          transaction_id: string
+          user_email: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payment_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_offline: { Args: Record<PropertyKey, never>; Returns: undefined }
+      set_online: { Args: Record<PropertyKey, never>; Returns: undefined }
       set_registration_enabled: {
         Args: { _enabled: boolean }
         Returns: boolean
       }
-      touch_last_seen: { Args: never; Returns: undefined }
+      touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
       app_permission:

@@ -1,0 +1,79 @@
+import { z } from "zod";
+import { queryOptions } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+
+export type Plan = Database["public"]["Tables"]["subscription_plans"]["Row"];
+export type PaymentSettings = Database["public"]["Tables"]["payment_settings"]["Row"];
+export type PaymentRequest = Database["public"]["Tables"]["payment_requests"]["Row"];
+export type Subscription = Database["public"]["Tables"]["user_subscriptions"]["Row"];
+export const planSchema = z.object({
+  name: z.string().trim().min(1).max(100), description: z.string().trim().max(1000),
+  price_qar: z.coerce.number().positive().max(9999999999.99).multipleOf(0.01),
+  duration_days: z.coerce.number().int().min(1).max(36500),
+  badge_text: z.string().trim().max(100).nullable(),
+  features: z.array(z.string().trim().min(1).max(300)).max(30), is_active: z.boolean(),
+});
+export const referenceSchema = z.string().trim().min(3, "Enter a transaction reference of at least 3 characters.").max(150);
+export const qar = (amount: number) => `${new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(amount)} QAR`;
+export const featuresOf = (plan: Plan): string[] => Array.isArray(plan.features) ? plan.features.filter((v): v is string => typeof v === "string") : [];
+export const isSubscriptionActive = (subscription: Subscription | null, now = Date.now()) =>
+  subscription?.status === "active" && !!subscription.expires_at && Date.parse(subscription.expires_at) > now;
+export const paymentReady = (settings: PaymentSettings | null) => !!(settings?.ooredoo_qr_url && settings.ooredoo_number && settings.upi_qr_url && settings.upi_id);
+export function paymentError(error: unknown): string {
+  const message = (error as { message?: string })?.message ?? "";
+  if (message.includes("pending verification") || message.includes("payment_one_pending")) return "You already have a payment pending verification.";
+  if (message.includes("transaction reference") || message.includes("payment_transaction_unique")) return "This transaction reference has already been submitted.";
+  if (message.includes("price has changed")) return "The plan price has changed. Please reopen checkout before paying.";
+  if (message.includes("not configured")) return "Payment accounts are not configured yet.";
+  if (message.includes("already been reviewed")) return "This payment has already been reviewed. Refresh the queue.";
+  if (message.includes("unavailable")) return "This plan is currently unavailable.";
+  return "Unable to save this payment. Please try again.";
+}
+export function validatePaymentImage(file: File) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw new Error("Choose a PNG, JPEG or WebP image.");
+  if (file.size > 5 * 1024 * 1024) throw new Error("The image must be 5 MB or smaller.");
+}
+export async function uploadPaymentImage(bucket: "payment-proofs" | "payment-qr", file: File, userId: string) {
+  validatePaymentImage(file);
+  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = `${userId}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: file.type });
+  if (error) throw new Error("Image upload failed. Please try again.");
+  return path;
+}
+export async function paymentImageUrl(bucket: "payment-proofs" | "payment-qr", path: string) {
+  if (!path) return "";
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 3600);
+  if (error) throw new Error("Unable to load the payment image.");
+  return data.signedUrl;
+}
+export const subscriptionOptions = (userId: string) => queryOptions({
+  queryKey: ["subscriptions", "overview", userId],
+  queryFn: async () => {
+    const [plans, settings, requests, subscription] = await Promise.all([
+      supabase.from("subscription_plans").select("*").order("duration_days"),
+      supabase.from("payment_settings").select("*").single(),
+      supabase.from("payment_requests").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
+      supabase.from("user_subscriptions").select("*").eq("user_id", userId).maybeSingle(),
+    ]);
+    for (const result of [plans, settings, requests, subscription]) if (result.error) throw new Error("Unable to load subscription information.");
+    const config = settings.data;
+    const [ooredooImage, upiImage] = config ? await Promise.all([
+      paymentImageUrl("payment-qr", config.ooredoo_qr_url), paymentImageUrl("payment-qr", config.upi_qr_url),
+    ]) : ["", ""];
+    return { plans: plans.data ?? [], settings: config, requests: requests.data ?? [], subscription: subscription.data, ooredooImage, upiImage };
+  }, staleTime: 5000, refetchInterval: 15000, refetchOnWindowFocus: true,
+});
+
+export const paymentAdminOptions = (status: string, page: number) => queryOptions({
+  queryKey: ["subscriptions", "queue", status, page],
+  queryFn: async () => {
+    const [queue, pending] = await Promise.all([
+      supabase.from("payment_requests").select("*", { count: "exact" }).eq("status", status).order("created_at", { ascending: false }).range(page * 20, page * 20 + 19),
+      supabase.from("payment_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    ]);
+    if (queue.error || pending.error) throw new Error("Unable to load payment requests.");
+    return { requests: queue.data ?? [], total: queue.count ?? 0, pending: pending.count ?? 0 };
+  }, refetchInterval: 15000,
+});
