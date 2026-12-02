@@ -916,6 +916,12 @@ export type Database = {
           status: Database["public"]["Enums"]["user_status"]
         }[]
       }
+      list_unlimited_users: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          user_id: string
+        }[]
+      }
       list_visible_user_ids: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -960,6 +966,10 @@ export type Database = {
       set_registration_enabled: {
         Args: { _enabled: boolean }
         Returns: boolean
+      }
+      set_unlimited_subscription: {
+        Args: { _enabled: boolean; _user_id: string }
+        Returns: undefined
       }
       touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
