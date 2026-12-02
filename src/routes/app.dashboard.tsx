@@ -14,6 +14,7 @@ import { LogOut, LogIn, Clock, Activity, Coffee, Users as UsersIcon } from "luci
 import { toast } from "sonner";
 import { liveDuration, fmtDuration, fmtTime, reasonLabel, toDbReason } from "@/lib/format";
 import { Monitor, Smartphone, Tablet } from "lucide-react";
+import { SubscriptionStatus } from "@/components/subscription-status";
 
 export const Route = createFileRoute("/app/dashboard")({ component: Dashboard });
 
@@ -136,6 +137,7 @@ function Dashboard() {
 
   return (
     <div className="space-y-8">
+      <SubscriptionStatus />
       <div>
         <p className="text-sm text-muted-foreground">Hi {profile?.full_name?.split(" ")[0]}</p>
         <h1 className="text-3xl font-bold tracking-tight mt-1">Today's activity</h1>

@@ -16,6 +16,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedPaymentsAdminRouteImport } from './routes/_authenticated/payments-admin'
 import { Route as AuthenticatedSubscriptionsRouteImport } from './routes/_authenticated/subscriptions'
 import { Route as AppAuditRouteImport } from './routes/app.audit'
 import { Route as AppChatRouteImport } from './routes/app.chat'
@@ -72,6 +73,12 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedPaymentsAdminRoute =
+  AuthenticatedPaymentsAdminRouteImport.update({
+    id: '/payments-admin',
+    path: '/payments-admin',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSubscriptionsRoute =
   AuthenticatedSubscriptionsRouteImport.update({
     id: '/subscriptions',
@@ -188,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/payments-admin': typeof AuthenticatedPaymentsAdminRoute
   '/subscriptions': typeof AuthenticatedSubscriptionsRoute
   '/app/audit': typeof AppAuditRoute
   '/app/chat': typeof AppChatRoute
@@ -217,6 +225,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/payments-admin': typeof AuthenticatedPaymentsAdminRoute
   '/subscriptions': typeof AuthenticatedSubscriptionsRoute
   '/app/audit': typeof AppAuditRoute
   '/app/chat': typeof AppChatRoute
@@ -248,6 +257,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/payments-admin': typeof AuthenticatedPaymentsAdminRoute
   '/_authenticated/subscriptions': typeof AuthenticatedSubscriptionsRoute
   '/app/audit': typeof AppAuditRoute
   '/app/chat': typeof AppChatRoute
@@ -279,6 +289,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reset-password'
+    | '/payments-admin'
     | '/subscriptions'
     | '/app/audit'
     | '/app/chat'
@@ -308,6 +319,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reset-password'
+    | '/payments-admin'
     | '/subscriptions'
     | '/app/audit'
     | '/app/chat'
@@ -338,6 +350,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/reset-password'
+    | '/_authenticated/payments-admin'
     | '/_authenticated/subscriptions'
     | '/app/audit'
     | '/app/chat'
@@ -426,6 +439,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/payments-admin': {
+      id: '/_authenticated/payments-admin'
+      path: '/payments-admin'
+      fullPath: '/payments-admin'
+      preLoaderRoute: typeof AuthenticatedPaymentsAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/subscriptions': {
       id: '/_authenticated/subscriptions'
@@ -578,10 +598,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedPaymentsAdminRoute: typeof AuthenticatedPaymentsAdminRoute
   AuthenticatedSubscriptionsRoute: typeof AuthenticatedSubscriptionsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedPaymentsAdminRoute: AuthenticatedPaymentsAdminRoute,
   AuthenticatedSubscriptionsRoute: AuthenticatedSubscriptionsRoute,
 }
 

@@ -19,6 +19,8 @@ import {
   CalendarRange,
   Megaphone,
   Trash2,
+  CreditCard,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -113,6 +115,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/app/monthly", label: "Monthly Reports", icon: CalendarRange, show: canManage || hasPermission("view_monthly") },
     { to: "/app/notifications", label: "Notifications", icon: Megaphone, show: isAdmin || isManager || hasPermission("send_notifications") },
     { to: "/app/audit", label: "Audit Log", icon: ShieldCheck, show: isAdmin || hasPermission("view_audit") },
+    { to: "/subscriptions", label: "Subscription", icon: CreditCard, show: true },
+    { to: "/payments-admin", label: "Subscriptions & Payments", icon: Wallet, show: isAdmin },
     { to: "/app/profile", label: "Profile", icon: Settings, show: true },
   ].filter((i) => i.show);
 
