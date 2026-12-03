@@ -53,38 +53,42 @@ export function SubscriptionCheckout({ plan, settings, ooredooImage, upiImage, p
     finally { setBusy(false); }
   };
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <DialogContent className="max-w-2xl w-[calc(100%-2rem)] max-h-[90dvh] overflow-y-auto">
+    <DialogContent className="max-w-xl w-[calc(100%-2rem)] max-h-[90dvh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle>{plan.name}</DialogTitle>
         <DialogDescription>{plan.duration_days} days · Exact payable amount <span className="font-semibold text-foreground">{qar(plan.price_qar)}</span></DialogDescription>
       </DialogHeader>
       {!ready && <p role="status" className="text-sm text-warning">Payments are not available yet. The administrator needs to configure both QR codes and payment accounts.</p>}
-      <div className="grid sm:grid-cols-2 gap-6">
-        <section className="min-w-0 space-y-2">
-          <h3 className="font-semibold">Qatar · Ooredoo Money PayCard</h3>
-          <div className="aspect-square rounded-lg border border-border bg-card flex items-center justify-center p-3">
-            {ooredooImage ? <img src={ooredooImage} alt="Ooredoo Request Money QR code" className="w-full h-full object-contain" /> : <p className="text-sm text-muted-foreground">QR code not configured</p>}
-          </div>
-          <div className="flex items-center gap-2"><span className="text-sm break-all flex-1">{settings?.ooredoo_number || "Number not configured"}</span>{settings?.ooredoo_number && <CopyPaymentValue value={settings.ooredoo_number} label="Ooredoo number" />}</div>
-          <p className="text-sm text-muted-foreground">Scan & pay exact {qar(plan.price_qar)} via Ooredoo Money</p>
-        </section>
-        <section className="min-w-0 space-y-2">
-          <h3 className="font-semibold">India · UPI Payment</h3>
-          <div className="aspect-square rounded-lg border border-border bg-card flex items-center justify-center p-3">
-            {upiImage ? <img src={upiImage} alt="UPI payment QR code" className="w-full h-full object-contain" /> : <p className="text-sm text-muted-foreground">QR code not configured</p>}
-          </div>
-          <div className="flex items-center gap-2"><span className="text-sm break-all flex-1">{settings?.upi_id || "UPI ID not configured"}</span>{settings?.upi_id && <CopyPaymentValue value={settings.upi_id} label="UPI ID" />}</div>
-          <p className="text-sm text-muted-foreground">Scan & pay equivalent amount via UPI (INR)</p>
-          {settings?.upi_note && <p className="text-sm text-muted-foreground break-words">{settings.upi_note}</p>}
-        </section>
+      <div className="space-y-2">
+        <Label>Choose payment method</Label>
+        <RadioGroup value={method} onValueChange={(v) => setMethod(v === "upi" ? "upi" : "ooredoo")} className="grid grid-cols-2 gap-3" disabled={busy || pending || !ready}>
+          <Label htmlFor="method-ooredoo" className="flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-3 cursor-pointer has-checked:border-primary has-checked:bg-accent/40">
+            <RadioGroupItem value="ooredoo" id="method-ooredoo" />Ooredoo Money
+          </Label>
+          <Label htmlFor="method-upi" className="flex items-center justify-center gap-2 rounded-lg border border-border px-3 py-3 cursor-pointer has-checked:border-primary has-checked:bg-accent/40">
+            <RadioGroupItem value="upi" id="method-upi" />UPI
+          </Label>
+        </RadioGroup>
       </div>
+      {method === "ooredoo" ? <section className="min-w-0 space-y-3">
+        <h3 className="font-semibold text-center">Qatar · Ooredoo Money PayCard</h3>
+        <div className="mx-auto w-full max-w-sm aspect-square rounded-lg border border-border bg-card flex items-center justify-center p-3">
+          {ooredooImage ? <img src={ooredooImage} alt="Ooredoo Request Money QR code" className="w-full h-full object-contain" /> : <p className="text-sm text-muted-foreground">QR code not configured</p>}
+        </div>
+        <div className="flex items-center justify-center gap-2"><span className="text-sm break-all">{settings?.ooredoo_number || "Number not configured"}</span>{settings?.ooredoo_number && <CopyPaymentValue value={settings.ooredoo_number} label="Ooredoo number" />}</div>
+        <p className="text-sm text-muted-foreground text-center">Scan & pay exact {qar(plan.price_qar)} via Ooredoo Money</p>
+      </section> : <section className="min-w-0 space-y-3">
+        <h3 className="font-semibold text-center">India · UPI Payment</h3>
+        <div className="mx-auto w-full max-w-sm aspect-square rounded-lg border border-border bg-card flex items-center justify-center p-3">
+          {upiImage ? <img src={upiImage} alt="UPI payment QR code" className="w-full h-full object-contain" /> : <p className="text-sm text-muted-foreground">QR code not configured</p>}
+        </div>
+        <div className="flex items-center justify-center gap-2"><span className="text-sm break-all">{settings?.upi_id || "UPI ID not configured"}</span>{settings?.upi_id && <CopyPaymentValue value={settings.upi_id} label="UPI ID" />}</div>
+        <p className="text-sm text-muted-foreground text-center">Scan & pay equivalent amount via UPI (INR)</p>
+        {settings?.upi_note && <p className="text-sm text-muted-foreground break-words text-center">{settings.upi_note}</p>}
+      </section>}
       <form onSubmit={submit} className="border-t border-border pt-4 space-y-4">
         <fieldset disabled={busy || pending || !ready} className="space-y-4">
           <legend className="font-medium mb-3">Payment proof</legend>
-          <div className="space-y-2"><Label>Payment method used</Label><RadioGroup value={method} onValueChange={(v) => setMethod(v === "upi" ? "upi" : "ooredoo")} className="flex flex-wrap gap-4">
-            <div className="flex items-center gap-2"><RadioGroupItem value="ooredoo" id="method-ooredoo" /><Label htmlFor="method-ooredoo">Ooredoo Money (QR)</Label></div>
-            <div className="flex items-center gap-2"><RadioGroupItem value="upi" id="method-upi" /><Label htmlFor="method-upi">UPI (QR)</Label></div>
-          </RadioGroup></div>
           <div className="space-y-2"><Label htmlFor="transaction-reference">Transaction / Reference / UTR Number *</Label><Input id="transaction-reference" required minLength={3} maxLength={150} value={reference} onChange={(e) => setReference(e.target.value)} /></div>
           <div className="space-y-2"><Label htmlFor="payment-proof" className="flex items-center gap-2"><Upload className="h-4 w-4" />Payment screenshot (optional)</Label><Input id="payment-proof" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
             const next = e.target.files?.[0] ?? null;

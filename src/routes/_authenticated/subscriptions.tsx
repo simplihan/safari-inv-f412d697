@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { subscriptionOptions, qar } from "@/lib/subscriptions";
 import { useQuery } from "@tanstack/react-query";
@@ -17,8 +17,9 @@ export const Route = createFileRoute("/_authenticated/subscriptions")({
 });
 
 function Subscriptions() {
-  const { user } = useAuth();
-  const { data } = useQuery({ ...subscriptionOptions(user?.id ?? ""), enabled: !!user });
+  const { user, isAdmin } = useAuth();
+  const { data } = useQuery({ ...subscriptionOptions(user?.id ?? ""), enabled: !!user && !isAdmin });
+  if (isAdmin) return <Navigate to="/payments-admin" />;
   return <div className="space-y-8">
     <div><h1 className="text-3xl font-bold">Subscriptions</h1><p className="text-muted-foreground mt-1">Qatar Riyal · QAR</p></div>
     <SubscriptionStatus />

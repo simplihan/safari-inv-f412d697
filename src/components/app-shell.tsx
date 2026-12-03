@@ -21,6 +21,7 @@ import {
   Trash2,
   CreditCard,
   Wallet,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -34,6 +35,14 @@ import { NotificationsBell } from "@/components/notifications-bell";
 import { RemindersBell } from "@/components/reminders-bell";
 import { NotificationsProvider } from "@/hooks/use-notifications";
 import { BirthdayPrompt } from "@/components/birthday-prompt";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { profile, roles, signOut, canManage, isStaff, isAdmin, isManager, user, hasPermission } = useAuth();
@@ -115,9 +124,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/app/monthly", label: "Monthly Reports", icon: CalendarRange, show: canManage || hasPermission("view_monthly") },
     { to: "/app/notifications", label: "Notifications", icon: Megaphone, show: isAdmin || isManager || hasPermission("send_notifications") },
     { to: "/app/audit", label: "Audit Log", icon: ShieldCheck, show: isAdmin || hasPermission("view_audit") },
-    { to: "/subscriptions", label: "Subscription", icon: CreditCard, show: true },
+    { to: "/subscriptions", label: "Subscription", icon: CreditCard, show: !isAdmin },
     { to: "/payments-admin", label: "Subscriptions & Payments", icon: Wallet, show: isAdmin },
-    { to: "/app/profile", label: "Profile", icon: Settings, show: true },
   ].filter((i) => i.show);
 
   const handleSignOut = async () => {
@@ -187,40 +195,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         })}
       </nav>
       <div className="border-t border-border pt-4 mt-4">
-        <div className="flex items-center gap-3 px-2 mb-3">
-          <Avatar className="h-9 w-9">
-            <AvatarImage src={profile?.profile_image ?? undefined} />
-            <AvatarFallback className="gradient-primary text-primary-foreground text-xs">
-              {profile?.full_name?.split(" ").map((n) => n[0]).slice(0, 2).join("") ?? "U"}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium truncate">{profile?.full_name}</p>
-            <div className="flex gap-1 mt-0.5">
-              {roles.map((r) => (
-                <Badge key={r} variant="secondary" className="text-[10px] py-0 px-1.5 capitalize">{r}</Badge>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="mb-2"><ThemeToggle /></div>
-        <Button onClick={handleSignOut} variant="outline" size="sm" className="w-full">
-          <LogOut className="h-4 w-4 mr-2" /> Sign out
-        </Button>
-        {isAdmin && (
-          <Button
-            onClick={handleClearCache}
-            disabled={clearing}
-            variant="ghost"
-            size="sm"
-            className="w-full mt-2"
-          >
-            <Trash2 className="h-4 w-4 mr-2" />
-            {clearing ? "Clearing…" : "Clear cache"}
-          </Button>
-        )}
-        {isAdmin && <p className="text-[10px] text-muted-foreground mt-2 px-1">Admin mode</p>}
-        <p className="text-[10px] text-muted-foreground mt-1 px-1">
+        <p className="text-[10px] text-muted-foreground px-1">
           Copyright © {new Date().getFullYear()} by Hsn
         </p>
       </div>
@@ -259,6 +234,44 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex items-center gap-1">
             <RemindersBell />
             <NotificationsBell />
+            <ThemeToggle compact />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="ml-1 h-10 gap-2 px-1.5 sm:px-2" aria-label="Open account menu">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={profile?.profile_image ?? undefined} />
+                    <AvatarFallback className="gradient-primary text-primary-foreground text-xs">
+                      {profile?.full_name?.split(" ").map((n) => n[0]).slice(0, 2).join("") ?? "U"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="hidden lg:block max-w-32 truncate text-sm font-medium">{profile?.full_name}</span>
+                  <ChevronDown className="hidden sm:block h-4 w-4 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel className="font-normal">
+                  <p className="font-medium truncate">{profile?.full_name}</p>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5">{profile?.email}</p>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {roles.map((r) => <Badge key={r} variant="secondary" className="text-[10px] py-0 px-1.5 capitalize">{r}</Badge>)}
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => navigate({ to: "/app/profile" })}>
+                  <Settings /> Account & settings
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => navigate({ to: isAdmin ? "/payments-admin" : "/subscriptions" })}>
+                  <CreditCard /> Plans & billing
+                </DropdownMenuItem>
+                {isAdmin && <DropdownMenuItem disabled={clearing} onSelect={(event) => { event.preventDefault(); void handleClearCache(); }}>
+                  <Trash2 /> {clearing ? "Clearing cache…" : "Clear cache"}
+                </DropdownMenuItem>}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-destructive" onSelect={() => { void handleSignOut(); }}>
+                  <LogOut /> Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
         <div className="p-6 md:p-10 max-w-7xl mx-auto">{children}</div>

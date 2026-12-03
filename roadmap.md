@@ -8,3 +8,8 @@
 - [x] Add admin plan/QR/payment management and dashboard subscription status
 - [ ] Verify subscription rules and end-to-end submission/approval
 - [x] Configure real QR images and payment accounts
+- [ ] Add admin unlimited-access controls and correct unlimited status display
+- [ ] Move account, theme and sign-out controls to the top-right header
+- [ ] Hide user subscription screens from admins and show one selected payment QR
+- [ ] Add permanent deletion for regular users only, by admins or the users themselves
+- [ ] Recheck admin add-user and the completed account/billing flows in the browser

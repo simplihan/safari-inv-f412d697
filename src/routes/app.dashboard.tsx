@@ -32,7 +32,7 @@ type BreakLog = {
 };
 
 function Dashboard() {
-  const { user, profile, canManage } = useAuth();
+  const { user, profile, canManage, isAdmin } = useAuth();
   const [active, setActive] = useState<BreakLog | null>(null);
   const [today, setToday] = useState<BreakLog[]>([]);
   const [reason, setReason] = useState<string>("Tea Break");
@@ -137,7 +137,7 @@ function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <SubscriptionStatus />
+      {!isAdmin && <SubscriptionStatus />}
       <div>
         <p className="text-sm text-muted-foreground">Hi {profile?.full_name?.split(" ")[0]}</p>
         <h1 className="text-3xl font-bold tracking-tight mt-1">Today's activity</h1>

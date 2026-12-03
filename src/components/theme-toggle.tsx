@@ -2,15 +2,15 @@ import { Button } from "@/components/ui/button";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 
-export function ThemeToggle() {
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { theme, toggle } = useTheme();
   const isDark = theme === "dark";
   return (
     <Button
       variant="outline"
-      size="sm"
+      size={compact ? "icon" : "sm"}
       onClick={toggle}
-      className={`w-full justify-start gap-2 transition-colors ${
+      className={`${compact ? "h-9 w-9 justify-center" : "w-full justify-start"} gap-2 transition-colors ${
         isDark
           ? "bg-yellow-100 text-yellow-900 border-yellow-300 hover:bg-yellow-200 hover:text-yellow-900"
           : "bg-slate-900 text-slate-100 border-slate-700 hover:bg-slate-800 hover:text-white"
@@ -30,7 +30,7 @@ export function ThemeToggle() {
           }`}
         />
       </span>
-      {isDark ? "Light mode" : "Dark mode"}
+      {!compact && (isDark ? "Light mode" : "Dark mode")}
     </Button>
   );
 }

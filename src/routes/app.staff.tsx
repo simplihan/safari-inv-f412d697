@@ -11,21 +11,24 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Search, Pencil, UserPlus, KeyRound, Power, ShieldCheck } from "lucide-react";
+import { Search, Pencil, UserPlus, KeyRound, Power, ShieldCheck, Trash2, Infinity as InfinityIcon } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { adminCreateUser, adminResetPassword, adminSetRoles, adminSetActive, adminUpdateEmail, adminSetDepartments } from "@/lib/users.functions";
+import { adminCreateUser, adminResetPassword, adminSetRoles, adminSetActive, adminUpdateEmail, adminSetDepartments, adminDeleteUser } from "@/lib/users.functions";
 import { useDepartments } from "@/hooks/use-departments";
 
 export const Route = createFileRoute("/app/staff")({ component: Staff });
 
 function Staff() {
-  const { canManage, isAdmin, isManager, hasPermission, hasEditPermission } = useAuth();
+  const { user, canManage, isAdmin, isManager, hasPermission, hasEditPermission } = useAuth();
   const allowed = canManage || hasPermission("manage_staff");
   const canEdit = isAdmin || isManager || hasEditPermission("manage_staff");
   const setActive = useServerFn(adminSetActive);
+  const deleteUser = useServerFn(adminDeleteUser);
   const [rows, setRows] = useState<any[]>([]);
+  const [unlimitedIds, setUnlimitedIds] = useState<Set<string>>(new Set());
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState(false);
@@ -40,9 +43,13 @@ function Staff() {
       arr.push(r.role); roleMap.set(r.user_id, arr);
     });
     setRows((profiles ?? []).map((p: any) => ({ ...p, roles: roleMap.get(p.id) ?? [] })));
+    if (isAdmin) {
+      const { data: unlimited } = await supabase.rpc("list_unlimited_users");
+      setUnlimitedIds(new Set((unlimited ?? []).map((r) => r.user_id)));
+    }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [isAdmin]);
   if (!allowed) return <Navigate to="/app/dashboard" />;
 
   const filtered = rows.filter((r) =>
@@ -57,6 +64,32 @@ function Staff() {
       load();
     } catch (e: any) {
       toast.error(friendlyError(e));
+    }
+  };
+
+  const toggleUnlimited = async (r: any) => {
+    const enabled = !unlimitedIds.has(r.id);
+    setBusyId(r.id);
+    const { error } = await supabase.rpc("set_unlimited_subscription", { _user_id: r.id, _enabled: enabled });
+    if (error) toast.error(friendlyError(error));
+    else {
+      toast.success(enabled ? "Unlimited access granted" : "Unlimited access removed");
+      await load();
+    }
+    setBusyId(null);
+  };
+
+  const removeUser = async (r: any) => {
+    if (!window.confirm(`Permanently delete ${r.full_name}? Their account, activity, chats and login history will be removed. This cannot be undone.`)) return;
+    setBusyId(r.id);
+    try {
+      await deleteUser({ data: { user_id: r.id } });
+      toast.success("User permanently deleted");
+      await load();
+    } catch (e: any) {
+      toast.error(friendlyError(e));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -82,7 +115,7 @@ function Staff() {
       <div className="grid gap-3">
         {filtered.map((r) => (
           <Card key={r.id} className="glass">
-            <CardContent className="p-4 flex items-center gap-4">
+            <CardContent className="p-4 flex flex-wrap items-center gap-3">
               <Avatar className="h-11 w-11">
                 <AvatarImage src={r.profile_image ?? undefined} />
                 <AvatarFallback className="gradient-primary text-primary-foreground">
@@ -94,6 +127,7 @@ function Staff() {
                   <p className="font-semibold">{r.full_name}</p>
                   <Badge variant="outline">{r.sgc_id}</Badge>
                   {r.roles.map((rl: string) => <Badge key={rl} variant="secondary" className="capitalize">{rl}</Badge>)}
+                  {unlimitedIds.has(r.id) && <Badge variant="outline" className="border-success/40 text-success"><InfinityIcon className="h-3 w-3 mr-1" />Unlimited</Badge>}
                   <Badge className={
                     r.status === "approved" ? "bg-success/20 text-foreground border-success/40" :
                     r.status === "pending" ? "bg-warning/20 text-foreground border-warning/40" :
@@ -125,6 +159,17 @@ function Staff() {
                 >
                   <Power className="h-4 w-4 mr-1" />
                   {r.status === "approved" ? "Deactivate" : "Activate"}
+                </Button>
+              )}
+              {isAdmin && !r.roles.includes("admin") && (
+                <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => toggleUnlimited(r)}>
+                  <InfinityIcon className="h-4 w-4 mr-1" />
+                  {unlimitedIds.has(r.id) ? "Remove unlimited" : "Make unlimited"}
+                </Button>
+              )}
+              {isAdmin && r.id !== user?.id && !r.roles.includes("admin") && (
+                <Button size="sm" variant="destructive" disabled={busyId === r.id} onClick={() => removeUser(r)}>
+                  <Trash2 className="h-4 w-4 mr-1" /> Delete
                 </Button>
               )}
             </CardContent>

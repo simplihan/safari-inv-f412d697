@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { canPermanentlyDeleteUser } from "@/lib/account-rules";
 
 const CreateInput = z.object({
   email: z.string().email(),
@@ -24,7 +24,12 @@ export const adminCreateUser = createServerFn({ method: "POST" })
     const { data: roleRows } = await supabase.from("user_roles").select("role").eq("user_id", userId);
     const callerRoles = ((roleRows ?? []) as { role: string }[]).map((r) => r.role);
     if (!callerRoles.includes("admin")) {
-      if (data.role === "admin") throw new Error("Forbidden: only an admin can create admin accounts");
+      const { data: callerProfile } = await supabase
+        .from("profiles").select("status").eq("id", userId).maybeSingle();
+      if (callerProfile?.status !== "approved") throw new Error("Forbidden: approved account required");
+      if (data.role === "admin" || data.role === "manager") {
+        throw new Error("Forbidden: only an admin can create manager or admin accounts");
+      }
 
       let allowed = callerRoles.includes("manager");
       let global = false;
@@ -59,6 +64,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       }
     }
 
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
       email: data.email,
       password: data.password,
@@ -101,6 +107,7 @@ export const adminResetPassword = createServerFn({ method: "POST" })
     const { data: roleRow } = await supabase
       .from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
     if (!roleRow) throw new Error("Forbidden: admin role required");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, { password: data.password });
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -141,6 +148,7 @@ export const adminUpdateEmail = createServerFn({ method: "POST" })
     if (!isAdmin && !isManager) {
       // Individual edit-level staff grant behaves like a manager here.
       await requireStaffEditor(context.supabase, context.userId, data.user_id);
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: e0 } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
         email: data.email,
         email_confirm: true,
@@ -156,6 +164,7 @@ export const adminUpdateEmail = createServerFn({ method: "POST" })
 
     if (!isAdmin) {
       // Manager: block targeting admins, and enforce same-department scope.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: targetAdmin } = await supabaseAdmin
         .from("user_roles")
         .select("role")
@@ -192,6 +201,7 @@ export const adminUpdateEmail = createServerFn({ method: "POST" })
         }
       }
     }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
       email: data.email,
       email_confirm: true,
@@ -215,6 +225,7 @@ export const adminSetDepartments = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const unique = Array.from(new Set(data.departments));
     await supabaseAdmin.from("user_departments").delete().eq("user_id", data.user_id);
     const rows = unique.map((department) => ({ user_id: data.user_id, department }));
@@ -238,6 +249,7 @@ export const adminSetRoles = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.user_id);
     const unique = Array.from(new Set(data.roles));
     const rows = unique.map((role) => ({ user_id: data.user_id, role }));
@@ -256,6 +268,7 @@ export const adminSetActive = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireStaffEditor(context.supabase, context.userId, data.user_id);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("profiles")
       .update({ status: data.active ? "approved" : "rejected" })
@@ -273,27 +286,29 @@ async function requireStaffEditor(supabase: any, actorId: string, targetId: stri
   const roles = ((roleRows ?? []) as { role: string }[]).map((r) => r.role);
   if (roles.includes("admin")) return;
 
+  const { data: approvedProfile } = await supabase
+    .from("profiles").select("status").eq("id", actorId).maybeSingle();
+  if (approvedProfile?.status !== "approved") throw new Error("Forbidden: approved account required");
+  if (actorId === targetId) throw new Error("Forbidden: you cannot change your own account status");
+
   let allowed = roles.includes("manager") || roles.includes("supervisor");
+  let global = false;
   if (!allowed) {
     const { data: perms } = await supabase
       .from("user_permissions")
       .select("permission, scope, access_level")
       .eq("user_id", actorId)
       .eq("access_level", "edit");
-    allowed = ((perms ?? []) as { permission: string }[]).some(
-      (p) => p.permission === "manage_staff" || p.permission === "view_pending"
-    );
+    const list = (perms ?? []) as { permission: string; scope: string }[];
+    allowed = list.some((p) => p.permission === "manage_staff" || p.permission === "view_pending");
     if (!allowed) throw new Error("Forbidden: staff edit permission required");
-    const global = ((perms ?? []) as { permission: string; scope: string }[]).some(
-      (p) =>
-        p.scope === "global" &&
-        (p.permission === "manage_staff" ||
-          p.permission === "view_pending" ||
-          p.permission === "cross_department")
+    global = list.some(
+      (p) => p.scope === "global" &&
+        (p.permission === "manage_staff" || p.permission === "view_pending" || p.permission === "cross_department"),
     );
-    if (global) return;
   }
 
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: targetAdmin } = await supabaseAdmin
     .from("user_roles")
     .select("role")
@@ -301,6 +316,7 @@ async function requireStaffEditor(supabase: any, actorId: string, targetId: stri
     .eq("role", "admin")
     .maybeSingle();
   if (targetAdmin) throw new Error("Forbidden: cannot modify an admin account");
+  if (global) return;
 
   const [{ data: actorDepts }, { data: targetDepts }, { data: actorProfile }, { data: targetProfile }] =
     await Promise.all([
@@ -325,3 +341,61 @@ async function requireStaffEditor(supabase: any, actorId: string, targetId: stri
     throw new Error("Forbidden: target user is not in your department");
   }
 }
+
+async function permanentlyDeleteAccount(
+  supabase: any,
+  actorId: string,
+  targetId: string,
+) {
+  if (actorId !== targetId) await requireAdmin(supabase, actorId);
+
+  const [{ data: actorRoleRows }, { data: targetRoleRows }] = await Promise.all([
+    supabase.from("user_roles").select("role").eq("user_id", actorId),
+    supabase.from("user_roles").select("role").eq("user_id", targetId),
+  ]);
+  const actorIsAdmin = ((actorRoleRows ?? []) as { role: string }[]).some((r) => r.role === "admin");
+  const targetIsAdmin = ((targetRoleRows ?? []) as { role: string }[]).some((r) => r.role === "admin");
+  if (!canPermanentlyDeleteUser(actorId, targetId, actorIsAdmin, targetIsAdmin)) {
+    throw new Error("Forbidden: admin accounts cannot be deleted");
+  }
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: paymentRows, error: paymentReadError } = await supabaseAdmin
+    .from("payment_requests")
+    .select("screenshot_url")
+    .eq("user_id", targetId);
+  if (paymentReadError) throw new Error("Unable to prepare account deletion. Please try again.");
+
+  const cleanup = await Promise.all([
+    supabaseAdmin.from("messages").delete().or(`sender_id.eq.${targetId},recipient_id.eq.${targetId}`),
+    supabaseAdmin.from("message_hidden").delete().eq("user_id", targetId),
+    supabaseAdmin.from("reminders").delete().eq("user_id", targetId),
+    supabaseAdmin.from("login_events").delete().eq("user_id", targetId),
+  ]);
+  if (cleanup.some((result) => result.error)) {
+    throw new Error("Unable to remove account data. No account was deleted; please try again.");
+  }
+
+  const { error } = await supabaseAdmin.auth.admin.deleteUser(targetId);
+  if (error) throw new Error("Unable to delete this account. Please try again.");
+
+  const proofPaths = (paymentRows ?? [])
+    .map((row) => row.screenshot_url)
+    .filter((path): path is string => typeof path === "string" && path.length > 0);
+  if (proofPaths.length) await supabaseAdmin.storage.from("payment-proofs").remove(proofPaths);
+  return { ok: true };
+}
+
+export const adminDeleteUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ user_id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    return permanentlyDeleteAccount(context.supabase, context.userId, data.user_id);
+  });
+
+export const deleteOwnAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    return permanentlyDeleteAccount(context.supabase, context.userId, context.userId);
+  });

@@ -17,8 +17,11 @@ export const planSchema = z.object({
 export const referenceSchema = z.string().trim().min(3, "Enter a transaction reference of at least 3 characters.").max(150);
 export const qar = (amount: number) => `${new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(amount)} QAR`;
 export const featuresOf = (plan: Plan): string[] => Array.isArray(plan.features) ? plan.features.filter((v): v is string => typeof v === "string") : [];
+export const isUnlimitedSubscription = (subscription: Subscription | null) =>
+  subscription?.status === "active" && subscription.plan_id === "unlimited";
 export const isSubscriptionActive = (subscription: Subscription | null, now = Date.now()) =>
-  subscription?.status === "active" && !!subscription.expires_at && Date.parse(subscription.expires_at) > now;
+  isUnlimitedSubscription(subscription) ||
+  (subscription?.status === "active" && !!subscription.expires_at && Date.parse(subscription.expires_at) > now);
 export const paymentReady = (settings: PaymentSettings | null) => !!(settings?.ooredoo_qr_url && settings.ooredoo_number && settings.upi_qr_url && settings.upi_id);
 export function paymentError(error: unknown): string {
   const message = (error as { message?: string })?.message ?? "";

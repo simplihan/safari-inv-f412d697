@@ -1,5 +1,5 @@
 import { friendlyError } from "@/lib/friendly-error";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -10,15 +10,33 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Trash2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { deleteOwnAccount } from "@/lib/users.functions";
 
-export const Route = createFileRoute("/app/profile")({ component: Profile });
+export const Route = createFileRoute("/app/profile")({
+  head: () => ({ meta: [
+    { title: "Account & Settings — Pulse Safari" },
+    { name: "description", content: "Manage your Pulse Safari profile, notifications, password and account." },
+    { property: "og:title", content: "Account & Settings — Pulse Safari" },
+    { property: "og:description", content: "Manage your Pulse Safari profile and account settings." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Profile,
+});
 
 function Profile() {
-  const { profile, refresh } = useAuth();
+  const { profile, refresh, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const deleteAccount = useServerFn(deleteOwnAccount);
   const [mobile, setMobile] = useState("");
   const [profileImage, setProfileImage] = useState("");
   const [pwd, setPwd] = useState("");
   const [notif, setNotif] = useState(true);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -41,10 +59,24 @@ function Profile() {
     if (error) return toast.error(friendlyError(error));
     toast.success("Password changed"); setPwd("");
   };
+  const removeAccount = async () => {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      await supabase.auth.signOut({ scope: "local" });
+      localStorage.removeItem("loginAt");
+      toast.success("Your account has been permanently deleted");
+      navigate({ to: "/login" });
+    } catch (e: any) {
+      toast.error(friendlyError(e));
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <h1 className="text-3xl font-bold tracking-tight">Profile</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Account & settings</h1>
       <Card className="glass">
         <CardHeader><CardTitle>Account info</CardTitle></CardHeader>
         <CardContent className="space-y-4">
@@ -87,6 +119,27 @@ function Profile() {
           <Button onClick={changePwd} variant="outline">Update password</Button>
         </CardContent>
       </Card>
+      {!isAdmin && <Card className="border-destructive/60 bg-destructive/5">
+        <CardHeader><CardTitle className="text-destructive">Delete account</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">Permanently remove your account, activity, chats and login history. This cannot be undone.</p>
+          <Button variant="outline" className="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirmDelete(true)}>
+            <Trash2 className="h-4 w-4 mr-2" /> Delete my account
+          </Button>
+        </CardContent>
+      </Card>}
+      <Dialog open={confirmDelete} onOpenChange={(open) => { if (!deleting) setConfirmDelete(open); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Permanently delete your account?</DialogTitle>
+            <DialogDescription>Your account, activity, chats and login history will be removed. This cannot be undone.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={deleting} onClick={() => setConfirmDelete(false)}>Cancel</Button>
+            <Button variant="destructive" disabled={deleting} onClick={removeAccount}>{deleting ? "Deleting…" : "Delete permanently"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
