@@ -10,11 +10,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDepartments } from "@/hooks/use-departments";
 import { toast } from "sonner";
+import { useRegistrationStatus } from "@/hooks/use-registration-status";
 
 export const Route = createFileRoute("/register")({ component: Register });
 
 function Register() {
   const navigate = useNavigate();
+  const registration = useRegistrationStatus();
   const { names: deptNames } = useDepartments();
   const [form, setForm] = useState({
     full_name: "",
@@ -31,6 +33,8 @@ function Register() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const current = await registration.refetch();
+    if (current.data !== true) return toast.error("New access requests are currently paused.");
     if (!form.department) return toast.error("Select a department");
     setLoading(true);
 
@@ -69,6 +73,8 @@ function Register() {
         </Link>
         <h1 className="text-2xl font-bold text-center">Request access</h1>
         <p className="text-sm text-muted-foreground text-center mt-1">An admin or manager will approve your account.</p>
+        {registration.data === false && <p role="alert" className="mt-4 text-sm text-warning text-center">New access requests are paused. Please try again later.</p>}
+        {registration.isError && <p role="alert" className="mt-4 text-sm text-destructive">Unable to check registration availability.</p>}
         <form onSubmit={onSubmit} className="mt-6 grid grid-cols-2 gap-4">
           <div className="col-span-2"><Label>Full name</Label><Input required value={form.full_name} onChange={set("full_name")} className="mt-1" /></div>
           <div><Label>SGC ID</Label><Input required value={form.sgc_id} onChange={set("sgc_id")} className="mt-1" /></div>
@@ -84,7 +90,7 @@ function Register() {
           <div><Label>Mobile</Label><Input value={form.mobile} onChange={set("mobile")} className="mt-1" /></div>
           <div><Label>Email</Label><Input type="email" required value={form.email} onChange={set("email")} className="mt-1" /></div>
           <div className="col-span-2"><Label>Password</Label><Input type="password" required minLength={6} value={form.password} onChange={set("password")} className="mt-1" /></div>
-          <Button type="submit" disabled={loading} className="col-span-2 gradient-primary text-primary-foreground border-0">
+          <Button type="submit" disabled={loading || registration.data !== true} className="col-span-2 gradient-primary text-primary-foreground border-0">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit request"}
           </Button>
         </form>

@@ -9,6 +9,7 @@ import { Check, X, Mail, Phone } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { Navigate } from "@tanstack/react-router";
+import { RegistrationSwitch } from "@/components/registration-switch";
 
 export const Route = createFileRoute("/app/pending")({ component: Pending });
 
@@ -43,6 +44,7 @@ function Pending() {
         <h1 className="text-3xl font-bold tracking-tight">Pending requests</h1>
         <p className="text-muted-foreground mt-1">{rows.length} awaiting your review</p>
       </div>
+      <RegistrationSwitch />
       <div className="grid gap-3">
         {rows.map((r) => (
           <Card key={r.id} className="glass">

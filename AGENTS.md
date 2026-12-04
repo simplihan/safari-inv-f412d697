@@ -1,6 +1,8 @@
 # Project architecture
 
-- Keep subscription pages in the client-only authenticated subtree; do not gate existing activity or sign-in flows on subscription status, because this addition must preserve existing access.
+- Keep billing pages client-only and accessible after trial expiry; gate activity through database-backed entitlement checks and restrict protected database operations so client navigation cannot bypass the paywall.
 - Use the authenticated database client and RLS for subscription reads/plan settings; review payments through the atomic database RPC, because payment approval and expiry extension must succeed together exactly once.
 - Snapshot price, plan name and duration on payment submission; approvals use that snapshot so later plan edits cannot change a payment already made.
 - Store payment images in private Storage buckets and store object paths, not signed URLs; generate short-lived URLs on read so payment proofs stay owner/admin-only.
+- Keep global admin mapped to the existing admin role; add company-scoped roles only with organization membership in the corporate phase to avoid global privilege escalation.
+- Validate coupons and snapshot discounted payment amounts atomically in the database; count reserved pending uses so concurrent checkouts cannot exceed limits.

@@ -29,6 +29,13 @@
       "when": 1796188774220,
       "tag": "0003_admin_unlimited_subscription",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796382889804,
+      "tag": "0004_billing_coupons_methods_and_trial",
+      "breakpoints": true
     }
   ]
 }

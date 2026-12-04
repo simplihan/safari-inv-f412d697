@@ -13,3 +13,13 @@
 - [ ] Hide user subscription screens from admins and show one selected payment QR
 - [ ] Add permanent deletion for regular users only, by admins or the users themselves
 - [ ] Recheck admin add-user and the completed account/billing flows in the browser
+
+## Current billing and access update
+- [ ] Dynamic pricing and admin coupon management
+- [ ] Compact checkout and solid payment/plan surfaces; add plans and payment methods
+- [ ] Restore admin registration switch and paused sign-up state
+- [ ] Replace native confirmations with centered cards
+- [ ] Restrict Chat Settings to managers and global admins (company admins in corporate phase)
+- [ ] One-time 3-day trial and enforced paywall
+- [ ] Verify current billing/access changes
+- [ ] Prepare next corporate pooled-seats and Team Portal plan (implementation deferred by request)

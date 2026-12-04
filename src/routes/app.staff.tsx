@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { adminCreateUser, adminResetPassword, adminSetRoles, adminSetActive, adminUpdateEmail, adminSetDepartments, adminDeleteUser } from "@/lib/users.functions";
 import { useDepartments } from "@/hooks/use-departments";
+import { ConfirmationCard } from "@/components/confirmation-card";
 
 export const Route = createFileRoute("/app/staff")({ component: Staff });
 
@@ -32,6 +33,7 @@ function Staff() {
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
   const [permTarget, setPermTarget] = useState<any | null>(null);
 
   const load = async () => {
@@ -80,11 +82,11 @@ function Staff() {
   };
 
   const removeUser = async (r: any) => {
-    if (!window.confirm(`Permanently delete ${r.full_name}? Their account, activity, chats and login history will be removed. This cannot be undone.`)) return;
     setBusyId(r.id);
     try {
       await deleteUser({ data: { user_id: r.id } });
       toast.success("User permanently deleted");
+      setDeleteTarget(null);
       await load();
     } catch (e: any) {
       toast.error(friendlyError(e));
@@ -168,7 +170,7 @@ function Staff() {
                 </Button>
               )}
               {isAdmin && r.id !== user?.id && !r.roles.includes("admin") && (
-                <Button size="sm" variant="destructive" disabled={busyId === r.id} onClick={() => removeUser(r)}>
+                <Button size="sm" variant="destructive" disabled={busyId === r.id} onClick={() => setDeleteTarget(r)}>
                   <Trash2 className="h-4 w-4 mr-1" /> Delete
                 </Button>
               )}
@@ -179,6 +181,7 @@ function Staff() {
       <EditDialog user={editing} onClose={() => setEditing(null)} onSaved={load} isAdmin={isAdmin} canEditEmail={isAdmin || isManager} />
       {creating && <CreateDialog onClose={() => setCreating(false)} onCreated={load} />}
       {permTarget && <PermissionsDialog user={permTarget} onClose={() => setPermTarget(null)} />}
+      <ConfirmationCard open={!!deleteTarget} title={`Permanently delete ${deleteTarget?.full_name ?? "user"}?`} description="Their account, activity, chats and login history will be removed. This cannot be undone." label="Delete permanently" destructive onCancel={() => setDeleteTarget(null)} onConfirm={async () => { if (deleteTarget) await removeUser(deleteTarget); }} />
     </div>
   );
 }

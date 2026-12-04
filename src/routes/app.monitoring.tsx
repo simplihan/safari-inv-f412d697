@@ -22,6 +22,7 @@ import { useAdminIds } from "@/hooks/use-admin-ids";
 import { useVisibleIds } from "@/hooks/use-visible-ids";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmationCard } from "@/components/confirmation-card";
 
 export const Route = createFileRoute("/app/monitoring")({ component: Monitoring });
 
@@ -60,6 +61,7 @@ function Monitoring() {
   const [editRemarks, setEditRemarks] = useState("");
   const [editOut, setEditOut] = useState("");
   const [editIn, setEditIn] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   if (!allowed) return <Navigate to="/app/dashboard" />;
 
@@ -141,11 +143,16 @@ function Monitoring() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this activity? This cannot be undone.")) return;
+    setDeleteTarget(id);
+  };
+  const confirmDelete = async () => {
+    const id = deleteTarget;
+    if (!id) return;
     setBusy(id);
     try {
       await deleteFn({ data: { activity_id: id } });
       toast.success("Activity deleted");
+      setDeleteTarget(null);
       await load();
       if (openUser) await openTimeline(openUser);
     } catch (e: any) {
@@ -207,6 +214,7 @@ function Monitoring() {
 
   return (
     <div className="space-y-6">
+      <ConfirmationCard open={!!deleteTarget} title="Delete this activity?" description="This activity will be permanently removed. This cannot be undone." label="Delete activity" destructive onCancel={() => setDeleteTarget(null)} onConfirm={confirmDelete} />
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Live monitoring</h1>
         <p className="text-muted-foreground mt-1 flex items-center gap-2">

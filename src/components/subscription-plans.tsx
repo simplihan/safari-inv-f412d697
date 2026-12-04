@@ -19,7 +19,7 @@ export function SubscriptionPlans() {
   if (query.isError) return <div role="alert" className="space-y-3"><p>Unable to load plans.</p><Button variant="outline" onClick={() => query.refetch()}>Retry</Button></div>;
   return <>
     <div className="grid md:grid-cols-2 gap-5">
-      {plans.map((plan) => <article key={plan.id} className="rounded-lg border border-border glass p-6 flex flex-col gap-4 min-w-0">
+      {plans.map((plan) => <article key={plan.id} className="rounded-lg border border-border bg-popover text-popover-foreground shadow-sm p-6 flex flex-col gap-4 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold break-words">{plan.name}</h2>{plan.badge_text && <Badge className="shrink-0">{plan.badge_text}</Badge>}</div>
         <div><p className="text-3xl font-bold tabular-nums">{qar(plan.price_qar)}</p><p className="text-sm text-muted-foreground mt-1">{plan.duration_days} days</p></div>
         {plan.description && <p className="text-sm text-muted-foreground break-words">{plan.description}</p>}
@@ -28,7 +28,7 @@ export function SubscriptionPlans() {
       </article>)}
     </div>
     {plans.length === 0 && <p className="text-muted-foreground">No subscription plans are currently available.</p>}
-    {selected && query.data && <SubscriptionCheckout key={selected.id} plan={selected} settings={query.data.settings} ooredooImage={query.data.ooredooImage} upiImage={query.data.upiImage} pending={pending} onClose={() => setSelectedId(null)} />}
+    {selected && query.data && <SubscriptionCheckout key={selected.id} plan={selected} plans={plans} methods={query.data.paymentMethods} onPlanChange={setSelectedId} pending={pending} onClose={() => setSelectedId(null)} />}
   </>;
 }
 

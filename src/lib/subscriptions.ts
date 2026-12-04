@@ -7,6 +7,15 @@ export type Plan = Database["public"]["Tables"]["subscription_plans"]["Row"];
 export type PaymentSettings = Database["public"]["Tables"]["payment_settings"]["Row"];
 export type PaymentRequest = Database["public"]["Tables"]["payment_requests"]["Row"];
 export type Subscription = Database["public"]["Tables"]["user_subscriptions"]["Row"];
+export type PaymentMethod = Database["public"]["Tables"]["payment_methods"]["Row"];
+export type Coupon = Database["public"]["Tables"]["coupons"]["Row"];
+export type CouponQuote = { original: number; discount: number; total: number; code?: string };
+export async function previewCoupon(planId: string, code: string): Promise<CouponQuote> {
+  const { data, error } = await supabase.rpc("preview_coupon", { _plan_id: planId, _code: code });
+  if (error) throw new Error(error.message);
+  const parsed = z.object({ original: z.number(), discount: z.number(), total: z.number(), code: z.string().optional() }).parse(data);
+  return parsed;
+}
 export const planSchema = z.object({
   name: z.string().trim().min(1).max(100), description: z.string().trim().max(1000),
   price_qar: z.coerce.number().positive().max(9999999999.99).multipleOf(0.01),
@@ -31,6 +40,7 @@ export function paymentError(error: unknown): string {
   if (message.includes("not configured")) return "Payment accounts are not configured yet.";
   if (message.includes("already been reviewed")) return "This payment has already been reviewed. Refresh the queue.";
   if (message.includes("unavailable")) return "This plan is currently unavailable.";
+  if (message.toLowerCase().includes("coupon")) return message;
   return "Unable to save this payment. Please try again.";
 }
 export function validatePaymentImage(file: File) {
@@ -54,18 +64,21 @@ export async function paymentImageUrl(bucket: "payment-proofs" | "payment-qr", p
 export const subscriptionOptions = (userId: string) => queryOptions({
   queryKey: ["subscriptions", "overview", userId],
   queryFn: async () => {
-    const [plans, settings, requests, subscription] = await Promise.all([
+    const [plans, settings, requests, subscription, methods, trial] = await Promise.all([
       supabase.from("subscription_plans").select("*").order("duration_days"),
       supabase.from("payment_settings").select("*").single(),
       supabase.from("payment_requests").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
       supabase.from("user_subscriptions").select("*").eq("user_id", userId).maybeSingle(),
+      supabase.from("payment_methods").select("*").eq("active", true).order("created_at"),
+      supabase.from("subscription_trials").select("*").eq("user_id", userId).maybeSingle(),
     ]);
-    for (const result of [plans, settings, requests, subscription]) if (result.error) throw new Error("Unable to load subscription information.");
+    for (const result of [plans, settings, requests, subscription, methods, trial]) if (result.error) throw new Error("Unable to load subscription information.");
     const config = settings.data;
     const [ooredooImage, upiImage] = config ? await Promise.all([
       paymentImageUrl("payment-qr", config.ooredoo_qr_url), paymentImageUrl("payment-qr", config.upi_qr_url),
     ]) : ["", ""];
-    return { plans: plans.data ?? [], settings: config, requests: requests.data ?? [], subscription: subscription.data, ooredooImage, upiImage };
+    const paymentMethods = await Promise.all((methods.data ?? []).map(async (method) => ({ ...method, image: await paymentImageUrl("payment-qr", method.qr_path) })));
+    return { plans: plans.data ?? [], settings: config, requests: requests.data ?? [], subscription: subscription.data, ooredooImage, upiImage, paymentMethods, trial: trial.data };
   }, staleTime: 5000, refetchInterval: 15000, refetchOnWindowFocus: true,
 });
 

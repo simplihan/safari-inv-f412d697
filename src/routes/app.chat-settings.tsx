@@ -15,7 +15,7 @@ export const Route = createFileRoute("/app/chat-settings")({ component: ChatSett
 type Row = { department: string; enabled: boolean };
 
 function ChatSettings() {
-  const { canManage, isAdmin, profile, hasPermission, hasEditPermission, hasGlobalPermission } = useAuth();
+  const { isManager, isAdmin, profile, hasGlobalPermission } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
   const { names: deptNames } = useDepartments();
 
@@ -34,12 +34,11 @@ function ChatSettings() {
     return () => { supabase.removeChannel(ch); };
   }, [deptNames.join("|")]);
 
-  if (!canManage && !hasPermission("manage_chat_settings")) return <Navigate to="/app/dashboard" />;
+  if (!isAdmin && !isManager) return <Navigate to="/app/dashboard" />;
 
   const canEdit = (dept: string) =>
     isAdmin ||
-    hasGlobalPermission("manage_chat_settings") ||
-    ((canManage || hasEditPermission("manage_chat_settings")) && profile?.department === dept);
+    (isManager && (hasGlobalPermission("manage_chat_settings") || profile?.department === dept));
 
   const toggle = async (dept: string, next: boolean) => {
     setRows((rs) => rs.map((r) => (r.department === dept ? { ...r, enabled: next } : r)));

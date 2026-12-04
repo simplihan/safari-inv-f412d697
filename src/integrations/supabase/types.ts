@@ -82,6 +82,46 @@ export type Database = {
         }
         Relationships: []
       }
+      coupons: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          discount_type: string
+          ends_at: string | null
+          id: string
+          plan_ids: string[]
+          starts_at: string | null
+          usage_limit: number | null
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          discount_type: string
+          ends_at?: string | null
+          id?: string
+          plan_ids?: string[]
+          starts_at?: string | null
+          usage_limit?: number | null
+          value: number
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          discount_type?: string
+          ends_at?: string | null
+          id?: string
+          plan_ids?: string[]
+          starts_at?: string | null
+          usage_limit?: number | null
+          value?: number
+        }
+        Relationships: []
+      }
       departments: {
         Row: {
           created_at: string
@@ -435,14 +475,52 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_methods: {
+        Row: {
+          account: string
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          note: string
+          payee_name: string
+          qr_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          account?: string
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          note?: string
+          payee_name?: string
+          qr_path?: string
+        }
+        Update: {
+          account?: string
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          note?: string
+          payee_name?: string
+          qr_path?: string
+        }
+        Relationships: []
+      }
       payment_requests: {
         Row: {
           admin_note: string | null
           amount_qar: number
+          coupon_code: string | null
           created_at: string
+          discount_qar: number
           duration_days: number
           id: string
+          original_amount_qar: number | null
           payment_method: string
+          payment_method_name: string | null
           plan_id: string
           plan_name: string
           reviewed_at: string | null
@@ -457,10 +535,14 @@ export type Database = {
         Insert: {
           admin_note?: string | null
           amount_qar?: number
+          coupon_code?: string | null
           created_at?: string
+          discount_qar?: number
           duration_days?: number
           id?: string
+          original_amount_qar?: number | null
           payment_method: string
+          payment_method_name?: string | null
           plan_id: string
           plan_name?: string
           reviewed_at?: string | null
@@ -474,10 +556,14 @@ export type Database = {
         Update: {
           admin_note?: string | null
           amount_qar?: number
+          coupon_code?: string | null
           created_at?: string
+          discount_qar?: number
           duration_days?: number
           id?: string
+          original_amount_qar?: number | null
           payment_method?: string
+          payment_method_name?: string | null
           plan_id?: string
           plan_name?: string
           reviewed_at?: string | null
@@ -678,6 +764,33 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_trials: {
+        Row: {
+          expires_at: string
+          started_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_trials_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suppressed_emails: {
         Row: {
           created_at: string
@@ -848,6 +961,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      has_app_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_edit_permission: {
         Args: {
           _perm: Database["public"]["Enums"]["app_permission"]
@@ -928,6 +1042,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      preview_coupon: {
+        Args: { _code: string; _plan_id: string }
+        Returns: Json
+      }
       registration_identity_taken: {
         Args: { _mobile: string; _sgc: string }
         Returns: {
@@ -940,10 +1058,14 @@ export type Database = {
         Returns: {
           admin_note: string | null
           amount_qar: number
+          coupon_code: string | null
           created_at: string
+          discount_qar: number
           duration_days: number
           id: string
+          original_amount_qar: number | null
           payment_method: string
+          payment_method_name: string | null
           plan_id: string
           plan_name: string
           reviewed_at: string | null

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SubscriptionGate } from "@/components/subscription-gate";
+import { useRouterState } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/app")({
   component: AppLayout,
@@ -13,6 +15,7 @@ function AppLayout() {
   const { session, loading, profile, refresh, signOut } = useAuth();
   const navigate = useNavigate();
   const [slow, setSlow] = useState(false);
+  const path = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
     if (loading) return;
@@ -49,7 +52,7 @@ function AppLayout() {
 
   return (
     <AppShell>
-      <Outlet />
+      {path === "/app/profile" ? <Outlet /> : <SubscriptionGate><Outlet /></SubscriptionGate>}
     </AppShell>
   );
 }
