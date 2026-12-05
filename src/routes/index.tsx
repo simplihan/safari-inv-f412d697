@@ -5,6 +5,14 @@ import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
   component: Landing,
+  head: () => ({ meta: [
+    { title: "Pulse Safari | Staff Activity Tracking" },
+    { name: "description", content: "Pulse Safari brings staff breaks, activity monitoring and team approvals together." },
+    { property: "og:title", content: "Pulse Safari | Staff Activity Tracking" },
+    { property: "og:description", content: "Pulse Safari brings staff breaks, activity monitoring and team approvals together." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 function Landing() {

@@ -6,3 +6,4 @@
 - Store payment images in private Storage buckets and store object paths, not signed URLs; generate short-lived URLs on read so payment proofs stay owner/admin-only.
 - Keep global admin mapped to the existing admin role; add company-scoped roles only with organization membership in the corporate phase to avoid global privilege escalation.
 - Validate coupons and snapshot discounted payment amounts atomically in the database; count reserved pending uses so concurrent checkouts cannot exceed limits.
+- Staff plan summaries read subscriptions, trials and plan names through the authenticated client; prefer active unlimited, then paid, then trial so billing visibility stays read-only and respects existing RLS.

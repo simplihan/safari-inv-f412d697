@@ -18,8 +18,20 @@ import { useServerFn } from "@tanstack/react-start";
 import { adminCreateUser, adminResetPassword, adminSetRoles, adminSetActive, adminUpdateEmail, adminSetDepartments, adminDeleteUser } from "@/lib/users.functions";
 import { useDepartments } from "@/hooks/use-departments";
 import { ConfirmationCard } from "@/components/confirmation-card";
+import { useQuery } from "@tanstack/react-query";
+import { staffPlanStatus } from "@/lib/staff-plan";
 
-export const Route = createFileRoute("/app/staff")({ component: Staff });
+export const Route = createFileRoute("/app/staff")({
+  component: Staff,
+  head: () => ({ meta: [
+    { title: "Staff Management | Safari" },
+    { name: "description", content: "Manage Safari staff accounts, permissions and current subscription plans." },
+    { property: "og:title", content: "Staff Management | Safari" },
+    { property: "og:description", content: "Manage Safari staff accounts, permissions and current subscription plans." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+});
 
 function Staff() {
   const { user, canManage, isAdmin, isManager, hasPermission, hasEditPermission } = useAuth();
@@ -28,7 +40,26 @@ function Staff() {
   const setActive = useServerFn(adminSetActive);
   const deleteUser = useServerFn(adminDeleteUser);
   const [rows, setRows] = useState<any[]>([]);
-  const [unlimitedIds, setUnlimitedIds] = useState<Set<string>>(new Set());
+  const planQuery = useQuery({
+    queryKey: ["staff-current-plans", user?.id],
+    enabled: !!user && isAdmin,
+    queryFn: async () => {
+      const [subscriptions, trials, plans] = await Promise.all([
+        supabase.from("user_subscriptions").select("user_id, plan_id, status, expires_at"),
+        supabase.from("subscription_trials").select("user_id, expires_at"),
+        supabase.from("subscription_plans").select("id, name"),
+      ]);
+      if (subscriptions.error || trials.error || plans.error) throw new Error("Unable to load current plans.");
+      return {
+        subscriptions: new Map((subscriptions.data ?? []).map((row) => [row.user_id, row])),
+        trials: new Map((trials.data ?? []).map((row) => [row.user_id, row])),
+        plans: plans.data ?? [],
+      };
+    },
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
+  });
+  const unlimitedIds = new Set(Array.from(planQuery.data?.subscriptions.values() ?? []).filter((row) => row.plan_id === "unlimited" && row.status === "active").map((row) => row.user_id));
   const [busyId, setBusyId] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<any | null>(null);
@@ -45,10 +76,6 @@ function Staff() {
       arr.push(r.role); roleMap.set(r.user_id, arr);
     });
     setRows((profiles ?? []).map((p: any) => ({ ...p, roles: roleMap.get(p.id) ?? [] })));
-    if (isAdmin) {
-      const { data: unlimited } = await supabase.rpc("list_unlimited_users");
-      setUnlimitedIds(new Set((unlimited ?? []).map((r) => r.user_id)));
-    }
   };
 
   useEffect(() => { load(); }, [isAdmin]);
@@ -76,7 +103,7 @@ function Staff() {
     if (error) toast.error(friendlyError(error));
     else {
       toast.success(enabled ? "Unlimited access granted" : "Unlimited access removed");
-      await load();
+      await Promise.all([load(), planQuery.refetch()]);
     }
     setBusyId(null);
   };
@@ -115,7 +142,9 @@ function Staff() {
         </div>
       </div>
       <div className="grid gap-3">
-        {filtered.map((r) => (
+        {filtered.map((r) => {
+          const currentPlan = staffPlanStatus(planQuery.data?.subscriptions.get(r.id) ?? null, planQuery.data?.trials.get(r.id) ?? null, planQuery.data?.plans ?? []);
+          return (
           <Card key={r.id} className="glass">
             <CardContent className="p-4 flex flex-wrap items-center gap-3">
               <Avatar className="h-11 w-11">
@@ -129,7 +158,6 @@ function Staff() {
                   <p className="font-semibold">{r.full_name}</p>
                   <Badge variant="outline">{r.sgc_id}</Badge>
                   {r.roles.map((rl: string) => <Badge key={rl} variant="secondary" className="capitalize">{rl}</Badge>)}
-                  {unlimitedIds.has(r.id) && <Badge variant="outline" className="border-success/40 text-success"><InfinityIcon className="h-3 w-3 mr-1" />Unlimited</Badge>}
                   <Badge className={
                     r.status === "approved" ? "bg-success/20 text-foreground border-success/40" :
                     r.status === "pending" ? "bg-warning/20 text-foreground border-warning/40" :
@@ -141,6 +169,17 @@ function Staff() {
                     ? new Date(r.birth_date + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
                     : "not set"}
                 </p>
+                {isAdmin && <div className="flex flex-wrap items-center gap-2 mt-2" aria-label="Current plan">
+                  {r.roles.includes("admin") ? <Badge variant="outline" className="border-success/40 text-success">Admin · Unrestricted</Badge>
+                    : planQuery.isPending ? <span className="text-xs text-muted-foreground">Loading plan…</span>
+                    : planQuery.isError ? <Button size="sm" variant="outline" onClick={() => planQuery.refetch()}>Retry plans</Button>
+                    : <>
+                      <Badge variant="outline" className={currentPlan.kind === "trial" ? "border-warning/40 text-foreground" : currentPlan.kind === "paid" || currentPlan.kind === "unlimited" ? "border-success/40 text-success" : "text-muted-foreground"}>
+                        {currentPlan.kind === "unlimited" && <InfinityIcon className="h-3 w-3 mr-1" />}{currentPlan.name}
+                      </Badge>
+                      {currentPlan.expiresAt && <span className="text-xs text-muted-foreground">Valid until {new Date(currentPlan.expiresAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>}
+                    </>}
+                </div>}
               </div>
               {canEdit && (
                 <Button size="sm" variant="outline" onClick={() => setEditing(r)}>
@@ -176,7 +215,7 @@ function Staff() {
               )}
             </CardContent>
           </Card>
-        ))}
+        ); })}
       </div>
       <EditDialog user={editing} onClose={() => setEditing(null)} onSaved={load} isAdmin={isAdmin} canEditEmail={isAdmin || isManager} />
       {creating && <CreateDialog onClose={() => setCreating(false)} onCreated={load} />}
