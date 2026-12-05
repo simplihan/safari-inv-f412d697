@@ -161,14 +161,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   const Sidebar = (
-    <aside className="w-64 shrink-0 glass-strong h-screen sticky top-0 flex flex-col p-4 border-r border-border">
-      <Link to="/app/dashboard" className="flex items-center gap-2 px-2 py-3">
+    <aside className="w-64 shrink-0 glass-strong h-dvh sticky top-0 flex flex-col overflow-hidden p-4 border-r border-border">
+      <Link to="/app/dashboard" className="flex shrink-0 items-center gap-2 px-2 py-3">
         <div className="h-9 w-9 rounded-xl gradient-primary grid place-items-center">
           <Activity className="h-5 w-5 text-primary-foreground" />
         </div>
         <span className="font-semibold tracking-tight">Pulse Safari</span>
       </Link>
-      <nav className="mt-6 flex-1 space-y-1">
+      <nav aria-label="Main navigation" className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain">
         {items.map((item) => {
           const active = path === item.to;
           return (
@@ -183,8 +183,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   : "text-muted-foreground hover:text-foreground hover:bg-accent/40"
               )}
             >
-              <item.icon className="h-4 w-4" />
-              <span className="flex-1">{item.label}</span>
+              <item.icon className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1">{item.label}</span>
               {"badge" in item && (item as any).badge > 0 && (
                 <Badge className="gradient-primary text-primary-foreground border-0 h-5 min-w-5 px-1.5 text-[10px]">
                   {(item as any).badge}
@@ -194,7 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
-      <div className="border-t border-border pt-4 mt-4">
+      <div className="shrink-0 border-t border-border pt-3 mt-3">
         <p className="text-[10px] text-muted-foreground px-1">
           Copyright © {new Date().getFullYear()} by Hsn
         </p>

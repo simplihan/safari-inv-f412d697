@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Keep sidebar navigation accessible and staff cards fitted on small screens
+
 - [x] Show every user's running paid plan, trial or Unlimited access in admin Staff Management
 
 - [x] Independence/National Day festivals show the country flag as their icon

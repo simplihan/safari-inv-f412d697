@@ -124,18 +124,18 @@ function Staff() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end gap-4 justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Staff management</h1>
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold">Staff management</h1>
           <p className="text-muted-foreground mt-1">{rows.length} total members</p>
         </div>
-        <div className="flex gap-2 md:w-auto w-full">
-          <div className="relative flex-1 md:w-80">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 xl:w-96">
+          <div className="relative min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search..." className="pl-9" />
           </div>
           {canEdit && (
-            <Button onClick={() => setCreating(true)} className="gradient-primary text-primary-foreground border-0">
+            <Button onClick={() => setCreating(true)} className="shrink-0 gradient-primary text-primary-foreground border-0">
               <UserPlus className="h-4 w-4 mr-2" /> Add user
             </Button>
           )}
@@ -146,16 +146,16 @@ function Staff() {
           const currentPlan = staffPlanStatus(planQuery.data?.subscriptions.get(r.id) ?? null, planQuery.data?.trials.get(r.id) ?? null, planQuery.data?.plans ?? []);
           return (
           <Card key={r.id} className="glass">
-            <CardContent className="p-4 flex flex-wrap items-center gap-3">
-              <Avatar className="h-11 w-11">
+            <CardContent className="p-4 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
+              <Avatar className="h-11 w-11 shrink-0">
                 <AvatarImage src={r.profile_image ?? undefined} />
                 <AvatarFallback className="gradient-primary text-primary-foreground">
                   {r.full_name?.split(" ").map((n: string) => n[0]).slice(0, 2).join("")}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex-1 min-w-0 max-sm:basis-[calc(100%-3.5rem)]">
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-semibold">{r.full_name}</p>
+                  <p className="min-w-0 break-words font-semibold">{r.full_name}</p>
                   <Badge variant="outline">{r.sgc_id}</Badge>
                   {r.roles.map((rl: string) => <Badge key={rl} variant="secondary" className="capitalize">{rl}</Badge>)}
                   <Badge className={
@@ -164,7 +164,7 @@ function Staff() {
                     "bg-destructive/20 text-foreground border-destructive/40"
                   }>{r.status}</Badge>
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1 break-words">
                   {r.email} · {r.department ?? "—"} · 🎂 {r.birth_date
                     ? new Date(r.birth_date + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
                     : "not set"}
@@ -181,6 +181,7 @@ function Staff() {
                     </>}
                 </div>}
               </div>
+              <div aria-label={`Actions for ${r.full_name}`} className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 sm:col-span-1 sm:col-start-2 [&>button]:shrink-0">
               {canEdit && (
                 <Button size="sm" variant="outline" onClick={() => setEditing(r)}>
                   <Pencil className="h-4 w-4 mr-1" /> Edit
@@ -213,6 +214,7 @@ function Staff() {
                   <Trash2 className="h-4 w-4 mr-1" /> Delete
                 </Button>
               )}
+              </div>
             </CardContent>
           </Card>
         ); })}
