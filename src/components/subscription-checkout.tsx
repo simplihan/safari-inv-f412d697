@@ -24,7 +24,7 @@ export function SubscriptionCheckout({ plan, plans, methods, onPlanChange, pendi
   const qc = useQueryClient();
   const available = methods.filter((m) => m.active && m.account && m.qr_path);
   const [methodId, setMethodId] = useState(available[0]?.id ?? "");
-  const [step, setStep] = useState<"payment" | "proof">("payment");
+  const [step, setStep] = useState<"selection" | "payment" | "proof">("selection");
   const [reference, setReference] = useState("");
   const [code, setCode] = useState("");
   const [quote, setQuote] = useState<CouponQuote | null>(null);
@@ -65,12 +65,14 @@ export function SubscriptionCheckout({ plan, plans, methods, onPlanChange, pendi
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
     <DialogContent className="checkout-fit w-[calc(100%-1rem)] max-w-lg rounded-lg bg-popover text-popover-foreground p-4 gap-3">
       <DialogHeader className="pr-6"><DialogTitle>Subscribe · {plan.name}</DialogTitle><DialogDescription>{plan.duration_days} days · Payment in QAR</DialogDescription></DialogHeader>
-      {step === "payment" ? <>
+      {step === "selection" ? <>
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0 space-y-1"><Label htmlFor="checkout-plan">Plan</Label><Select value={plan.id} onValueChange={onPlanChange}><SelectTrigger id="checkout-plan" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{plans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} · {qar(p.price_qar)}</SelectItem>)}</SelectContent></Select></div>
           <div className="min-w-0 space-y-1"><Label htmlFor="checkout-method">Payment method</Label><Select value={methodId} onValueChange={setMethodId}><SelectTrigger id="checkout-method" className="w-full"><SelectValue placeholder="Select" /></SelectTrigger><SelectContent>{available.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent></Select></div>
         </div>
         <div className="flex gap-2 items-end"><div className="min-w-0 flex-1 space-y-1"><Label htmlFor="coupon-code">Coupon</Label><Input id="coupon-code" value={code} onChange={(e) => { setCode(e.target.value); setQuote(null); setErrorText(""); }} placeholder="Coupon code" /></div><Button variant="outline" disabled={couponBusy || !code.trim()} onClick={apply}>{couponBusy ? "Checking…" : "Apply"}</Button></div>
+      </> : step === "payment" ? <>
+        <Button type="button" variant="ghost" size="sm" className="justify-start" onClick={() => { setStep("selection"); setErrorText(""); }}><ArrowLeft className="h-4 w-4 mr-2" />Change plan or payment method</Button>
         {method ? <div className="flex items-center gap-4 min-w-0">
           <div className="checkout-qr shrink-0 bg-qr-surface rounded-md p-2">{method.image && <img src={method.image} alt={`${method.name} payment QR code`} className="w-full h-full object-contain" />}</div>
           <div className="min-w-0 flex-1 space-y-1"><p className="font-semibold break-words">{method.payee_name}</p><div className="flex items-center gap-1"><p className="text-sm break-all min-w-0">{method.account}</p><CopyPaymentValue value={method.account} label="payment account" /></div><p className="text-xs text-muted-foreground break-words">{method.note}</p></div>
@@ -84,10 +86,10 @@ export function SubscriptionCheckout({ plan, plans, methods, onPlanChange, pendi
           catch (error) { e.target.value = ""; setFile(null); setErrorText(error instanceof Error ? error.message : "Invalid image."); }
         }} /></div>
       </form>}
-      <div className="border-t border-border pt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-muted-foreground">Final payable{quote && quote.discount > 0 && <span className="block text-xs">{qar(quote.original)} − {qar(quote.discount)}</span>}</span><strong className="text-2xl tabular-nums">{qar(total)}</strong></div>
+      <div className="checkout-summary border-t border-border pt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-muted-foreground">Final payable{quote && quote.discount > 0 && <span className="block text-xs">{qar(quote.original)} − {qar(quote.discount)}</span>}</span><strong className="text-2xl tabular-nums">{qar(total)}</strong></div>
       {pending && <p className="text-warning text-sm">A payment is already pending verification.</p>}
       {errorText && <p role="alert" className="text-destructive text-sm break-words">{errorText}</p>}
-      {step === "payment" ? <Button disabled={!ready || couponBusy} onClick={() => { setStep("proof"); setErrorText(""); }}>I have paid · Continue<ArrowRight className="h-4 w-4 ml-2" /></Button> : <Button type="submit" form="payment-proof-form" disabled={busy || !ready}>{busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}{busy ? "Submitting…" : "Submit for verification"}</Button>}
+      {step === "selection" ? <Button disabled={!ready || couponBusy} onClick={() => { setStep("payment"); setErrorText(""); }}>Continue to payment<ArrowRight className="h-4 w-4 ml-2" /></Button> : step === "payment" ? <Button disabled={!ready} onClick={() => { setStep("proof"); setErrorText(""); }}>I have paid · Continue<ArrowRight className="h-4 w-4 ml-2" /></Button> : <Button type="submit" form="payment-proof-form" disabled={busy || !ready}>{busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}{busy ? "Submitting…" : "Submit for verification"}</Button>}
     </DialogContent>
   </Dialog>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isSubscriptionActive, isUnlimitedSubscription, type Subscription } from "./subscriptions";
+import { isSubscriptionActive, isUnlimitedSubscription, planSchema, type Subscription } from "./subscriptions";
 
 const subscription = (patch: Partial<Subscription>): Subscription => ({
   user_id: "user-1",
@@ -26,5 +26,13 @@ describe("unlimited subscriptions", () => {
   test("a paid plan still requires a future expiry date", () => {
     const value = subscription({ expires_at: "2026-01-01T00:00:00.000Z" });
     expect(isSubscriptionActive(value, Date.parse("2026-12-03T00:00:00.000Z"))).toBe(false);
+  });
+});
+
+describe("additional admin plans", () => {
+  test("custom plan pricing and duration are retained for checkout", () => {
+    const plan = planSchema.parse({ name: "Verification Plan", description: "", price_qar: "12", duration_days: "14", badge_text: null, features: [], is_active: true });
+    expect(plan.price_qar).toBe(12);
+    expect(plan.duration_days).toBe(14);
   });
 });

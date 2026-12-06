@@ -27,3 +27,9 @@
 - [ ] One-time 3-day trial and enforced paywall
 - [ ] Verify current billing/access changes
 - [ ] Prepare next corporate pooled-seats and Team Portal plan (implementation deferred by request)
+
+## Remaining billing completion
+- [x] Mount coupon and dynamic payment-method management
+- [x] Add plan creation and opaque billing surfaces
+- [x] Fit checkout to supported desktop and short screens (existing desktop-only restriction retained)
+- [x] Verify admin edits appear in user checkout; coupon preview, plan creation and QR tested with temporary data

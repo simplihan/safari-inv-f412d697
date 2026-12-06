@@ -8,3 +8,6 @@
 - Validate coupons and snapshot discounted payment amounts atomically in the database; count reserved pending uses so concurrent checkouts cannot exceed limits.
 - Staff plan summaries read subscriptions, trials and plan names through the authenticated client; prefer active unlimited, then paid, then trial so billing visibility stays read-only and respects existing RLS.
 - Keep sidebar navigation in a bounded scroll region and staff actions separate from shrinkable identity details so short and narrow screens cannot clip links or overlap account text.
+
+- Mount coupon and payment-method editors in the billing admin tabs and use the same database records for checkout so admin changes appear without duplicate settings.
+- Split checkout into selection, QR payment and proof steps with viewport-bounded QR sizing so controls remain visible without modal scrolling.

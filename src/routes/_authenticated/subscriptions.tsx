@@ -26,7 +26,7 @@ function Subscriptions() {
     <SubscriptionPlans />
     <section className="space-y-4"><h2 className="text-xl font-semibold">Payment history</h2>
       {data?.requests.length ? <ul className="divide-y divide-border">{data.requests.map((request) => <li key={request.id} className="py-4 flex flex-wrap justify-between gap-3">
-        <div className="min-w-0 space-y-1"><p className="font-medium break-words">{request.plan_name} · {qar(request.amount_qar)}</p><p className="text-sm text-muted-foreground break-all">Transaction ID: {request.transaction_id}</p><p className="text-sm text-muted-foreground">{request.payment_method === "upi" ? "UPI" : "Ooredoo Money"} · {new Date(request.created_at).toLocaleString()}</p>{request.admin_note && <p className="text-sm break-words">{request.admin_note}</p>}</div>
+        <div className="min-w-0 space-y-1"><p className="font-medium break-words">{request.plan_name} · {qar(request.amount_qar)}</p><p className="text-sm text-muted-foreground break-all">Transaction ID: {request.transaction_id}</p><p className="text-sm text-muted-foreground">{request.payment_method_name || request.payment_method} · {new Date(request.created_at).toLocaleString()}</p>{request.admin_note && <p className="text-sm break-words">{request.admin_note}</p>}</div>
         <Badge variant={request.status === "rejected" ? "destructive" : "secondary"} className="self-start capitalize">{request.status}</Badge>
       </li>)}</ul> : <p className="text-sm text-muted-foreground">No payment requests yet.</p>}
     </section>
