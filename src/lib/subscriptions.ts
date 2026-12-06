@@ -57,7 +57,7 @@ export async function uploadPaymentImage(bucket: "payment-proofs" | "payment-qr"
 }
 export async function paymentImageUrl(bucket: "payment-proofs" | "payment-qr", path: string) {
   if (!path) return "";
-  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 3600);
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 60);
   if (error) throw new Error("Unable to load the payment image.");
   return data.signedUrl;
 }

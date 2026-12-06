@@ -40,10 +40,9 @@ function DepartmentsPage() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    supabase
-      .from("departments")
-      .select("id, name, monthly_report_email, monthly_report_subject")
-      .then(({ data }) => {
+    (supabase as any)
+      .rpc("list_department_report_settings")
+      .then(({ data }: { data: any[] | null }) => {
         const map: Record<string, boolean> = {};
         const subj: Record<string, string> = {};
         (data ?? []).forEach((d: any) => {

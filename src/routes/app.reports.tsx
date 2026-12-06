@@ -123,7 +123,7 @@ function Reports() {
           `"${p?.full_name ?? ""}"`,
           `"${p?.department ?? ""}"`,
           r.reason,
-          `"${(r.remarks ?? "").replace(/"/g, "''")}"`,
+          `"${(/^[=+\-@\t\r]/.test(r.remarks ?? "") ? "'" : "") + (r.remarks ?? "").replace(/"/g, "''")}"`,
           r.out_time,
           r.in_time ?? "",
           r.duration_minutes ?? "",

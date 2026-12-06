@@ -19,6 +19,19 @@ async function requireAdminOrManager(supabase: any, userId: string) {
   throw new Error("Forbidden: admin or manager role required");
 }
 
+// Target must be someone the caller is allowed to see (own dept, or admin/global scope).
+async function requireTargetVisible(supabase: any, targetUserId: string) {
+  const { data } = await supabase.rpc("list_visible_user_ids");
+  const ok = ((data ?? []) as { user_id: string }[]).some((r) => r.user_id === targetUserId);
+  if (!ok) throw new Error("Forbidden: this user is outside your department");
+}
+
+async function requireActivityInScope(supabase: any, activityId: string) {
+  const { data: row } = await supabaseAdmin.from("break_logs").select("user_id").eq("id", activityId).maybeSingle();
+  if (!row) throw new Error("Activity not found.");
+  await requireTargetVisible(supabase, row.user_id);
+}
+
 
 export const adminStartActivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -34,6 +47,7 @@ export const adminStartActivity = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await requireAdminOrManager(supabase, userId);
+    await requireTargetVisible(supabase, data.user_id);
 
     const { data: open } = await supabaseAdmin
       .from("break_logs")
@@ -65,6 +79,7 @@ export const adminStopActivity = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await requireAdminOrManager(supabase, userId);
+    await requireActivityInScope(supabase, data.activity_id);
 
     const { data: row } = await supabaseAdmin
       .from("break_logs")
@@ -114,6 +129,7 @@ export const adminUpdateActivity = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdminOrManager(context.supabase, context.userId);
+    await requireActivityInScope(context.supabase, data.activity_id);
     const { data: row } = await supabaseAdmin
       .from("break_logs")
       .select("out_time, in_time, status")
@@ -150,6 +166,7 @@ export const adminDeleteActivity = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ activity_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await requireAdminOrManager(context.supabase, context.userId);
+    await requireActivityInScope(context.supabase, data.activity_id);
     const { error } = await supabaseAdmin.from("break_logs").delete().eq("id", data.activity_id);
     if (error) throw new Error(error.message);
     return { ok: true };

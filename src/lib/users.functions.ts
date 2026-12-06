@@ -27,8 +27,8 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       const { data: callerProfile } = await supabase
         .from("profiles").select("status").eq("id", userId).maybeSingle();
       if (callerProfile?.status !== "approved") throw new Error("Forbidden: approved account required");
-      if (data.role === "admin" || data.role === "manager") {
-        throw new Error("Forbidden: only an admin can create manager or admin accounts");
+      if (data.role !== "staff") {
+        throw new Error("Forbidden: only an admin can create supervisor, manager or admin accounts");
       }
 
       let allowed = callerRoles.includes("manager");
@@ -147,7 +147,7 @@ export const adminUpdateEmail = createServerFn({ method: "POST" })
     const isManager = roles.includes("manager");
     if (!isAdmin && !isManager) {
       // Individual edit-level staff grant behaves like a manager here.
-      await requireStaffEditor(context.supabase, context.userId, data.user_id);
+      await requireStaffEditor(context.supabase, context.userId, data.user_id, { staffOnly: true });
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: e0 } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, {
         email: data.email,
@@ -281,7 +281,7 @@ export const adminSetActive = createServerFn({ method: "POST" })
  * Admin, or a manager / individually-granted "edit" holder acting on a
  * same-department non-admin user.
  */
-async function requireStaffEditor(supabase: any, actorId: string, targetId: string) {
+async function requireStaffEditor(supabase: any, actorId: string, targetId: string, opts: { staffOnly?: boolean } = {}) {
   const { data: roleRows } = await supabase.from("user_roles").select("role").eq("user_id", actorId);
   const roles = ((roleRows ?? []) as { role: string }[]).map((r) => r.role);
   if (roles.includes("admin")) return;
@@ -300,7 +300,7 @@ async function requireStaffEditor(supabase: any, actorId: string, targetId: stri
       .eq("user_id", actorId)
       .eq("access_level", "edit");
     const list = (perms ?? []) as { permission: string; scope: string }[];
-    allowed = list.some((p) => p.permission === "manage_staff" || p.permission === "view_pending");
+    allowed = list.some((p) => p.permission === "manage_staff" || (!opts.staffOnly && p.permission === "view_pending"));
     if (!allowed) throw new Error("Forbidden: staff edit permission required");
     global = list.some(
       (p) => p.scope === "global" &&

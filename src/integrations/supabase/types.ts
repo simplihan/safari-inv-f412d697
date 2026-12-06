@@ -1010,6 +1010,14 @@ export type Database = {
           monthly_report_recipients: string
         }[]
       }
+      list_department_report_settings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          monthly_report_email: boolean
+          monthly_report_subject: string
+        }[]
+      }
       list_departments_public: {
         Args: Record<PropertyKey, never>
         Returns: {
