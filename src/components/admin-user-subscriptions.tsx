@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, ShieldAlert, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { editUserPlanAndDate } from "@/lib/subscriptions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,13 @@ type Subscription = Database["public"]["Tables"]["user_subscriptions"]["Row"];
 type Profile = Pick<Database["public"]["Tables"]["profiles"]["Row"], "id" | "full_name" | "email">;
 type Plan = Pick<Database["public"]["Tables"]["subscription_plans"]["Row"], "id" | "name" | "duration_days" | "is_active">;
 type PlanSnapshot = Database["public"]["Tables"]["user_subscription_plan_snapshots"]["Row"];
+
+const localDateTime = (value: Date | string | null | undefined) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
 
 export function AdminUserSubscriptions() {
   const queryClient = useQueryClient();
@@ -50,7 +58,7 @@ export function AdminUserSubscriptions() {
   if (query.isError) return <div className="glass rounded-xl p-5 text-sm text-destructive">Unable to load subscription controls. Confirm admin access and retry.<Button className="ml-3" size="sm" variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>;
 
   return <section className="space-y-4">
-    <div><h2 className="text-lg font-semibold tracking-tight">User subscription controls</h2><p className="text-sm text-muted-foreground">Extend remaining validity, assign an active plan, or revoke access with active-plan protection.</p></div>
+    <div><h2 className="text-lg font-semibold tracking-tight">User subscription controls</h2><p className="text-sm text-muted-foreground">Choose the plan and exact validity date together. Existing active monthly and yearly plans cannot be shortened unless you explicitly switch plans.</p></div>
     {query.data.profiles.map((profile) => <UserSubscriptionCard
       key={profile.id}
       profile={profile}
@@ -65,49 +73,90 @@ export function AdminUserSubscriptions() {
 function UserSubscriptionCard({ profile, subscription, plans, snapshot, onChanged }: {
   profile: Profile; subscription: Subscription | null; plans: Plan[]; snapshot: PlanSnapshot | null; onChanged: () => Promise<void>;
 }) {
-  const activePlans = plans.filter((plan) => plan.is_active);
-  const [days, setDays] = useState("30");
-  const [extendDate, setExtendDate] = useState("");
-  const [planId, setPlanId] = useState(activePlans[0]?.id ?? "");
-  const [assignDate, setAssignDate] = useState("");
+  const [planId, setPlanId] = useState(subscription?.plan_id ?? plans[0]?.id ?? "trial");
+  const initialExpiry = () => {
+    if (subscription?.expires_at) return localDateTime(subscription.expires_at);
+    if (subscription?.plan_id === "unlimited") return "";
+    const defaultDays = plans.find((plan) => plan.id === subscription?.plan_id)?.duration_days
+      ?? (subscription?.plan_id === "trial" ? 3 : plans[0]?.duration_days);
+    if (!defaultDays) return "";
+    const date = new Date();
+    date.setDate(date.getDate() + defaultDays);
+    return localDateTime(date);
+  };
+  const [expiresAt, setExpiresAt] = useState(initialExpiry);
   const [busy, setBusy] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
+
+  useEffect(() => {
+    setPlanId(subscription?.plan_id ?? plans[0]?.id ?? "trial");
+    setExpiresAt(initialExpiry());
+  }, [subscription?.plan_id, subscription?.expires_at, subscription?.updated_at]);
+
+  const currentPlan = plans.find((plan) => plan.id === subscription?.plan_id);
+  const selectedPlan = plans.find((plan) => plan.id === planId);
+  const selectedName = planId === "trial" ? "3-Day Trial"
+    : snapshot?.plan_id === planId && subscription?.plan_id === planId ? snapshot.plan_name
+    : selectedPlan?.name ?? planId;
   const expiry = subscription?.expires_at ? new Date(subscription.expires_at) : null;
   const isCurrent = subscription?.status === "active" && (subscription.plan_id === "unlimited" || (!!expiry && expiry.getTime() > Date.now()));
   const protectedActive = isCurrent && ["monthly", "yearly"].includes(subscription?.plan_id ?? "");
   const currentName = snapshot && snapshot.plan_id === subscription?.plan_id
     ? snapshot.plan_name
-    : plans.find((plan) => plan.id === subscription?.plan_id)?.name ?? subscription?.plan_id ?? "No plan";
+    : currentPlan?.name ?? subscription?.plan_id ?? "No plan";
 
-  const call = async (action: "extend" | "assign" | "revoke", options: { extendDays?: number; expiresAt?: string; planId?: string; force?: boolean } = {}) => {
+  const selectPlan = (nextId: string) => {
+    setPlanId(nextId);
+    if (nextId === "unlimited") { setExpiresAt(""); return; }
+    const days = nextId === "trial" ? 3 : plans.find((plan) => plan.id === nextId)?.duration_days;
+    if (!days) return;
+    const existing = subscription?.expires_at ? new Date(subscription.expires_at) : null;
+    const base = existing && existing.getTime() > Date.now() ? existing : new Date();
+    base.setDate(base.getDate() + days);
+    setExpiresAt(localDateTime(base));
+  };
+
+  const save = async () => {
+    if (!planId) return toast.error("Choose a plan.");
+    if (planId !== "unlimited" && !expiresAt) return toast.error("Set an expiry date and time.");
+    if (planId === subscription?.plan_id && protectedActive && expiresAt && new Date(expiresAt).getTime() < (expiry?.getTime() ?? 0)) {
+      return toast.error("This active plan cannot be shortened while keeping the same plan. Choose a different plan to explicitly change it.");
+    }
     setBusy(true);
-    const { error } = await supabase.rpc("admin_manage_user_subscription", {
-      _user_id: profile.id,
-      _action: action,
-      _extend_days: options.extendDays ?? null,
-      _new_expires_at: options.expiresAt ?? null,
-      _plan_id: options.planId ?? null,
-      _force_revoke: options.force ?? false,
+    const result = await editUserPlanAndDate({
+      userId: profile.id,
+      planId,
+      planName: selectedName,
+      expiresAt: planId === "unlimited" ? null : new Date(expiresAt).toISOString(),
     });
     setBusy(false);
-    if (error) { toast.error(error.message); return false; }
-    toast.success(action === "extend" ? "Validity extended" : action === "assign" ? "Plan assigned" : "Subscription revoked");
+    if (result.error) return toast.error(result.error);
+    if (!result.data) return toast.error("The plan update returned no subscription record.");
+    toast.success("Plan and validity date updated.");
+    setPlanId(result.data.plan_id);
+    setExpiresAt(localDateTime(result.data.expires_at));
     await onChanged();
-    return true;
   };
 
-  const toIso = (value: string) => value ? new Date(value).toISOString() : undefined;
-  const extend = async () => {
-    if (!subscription) return toast.error("Assign a plan before extending validity.");
-    if (!extendDate && (!Number.isInteger(Number(days)) || Number(days) < 1 || Number(days) > 36500)) return toast.error("Enter a number of days from 1 to 36500.");
-    if (await call("extend", extendDate ? { expiresAt: toIso(extendDate) } : { extendDays: Number(days) })) setExtendDate("");
+  const quickAdd = (days: number) => {
+    const selectedDate = expiresAt ? new Date(expiresAt) : null;
+    const currentDate = expiry && expiry.getTime() > Date.now() ? expiry : null;
+    const base = selectedDate ?? currentDate ?? new Date();
+    base.setDate(base.getDate() + days);
+    setExpiresAt(localDateTime(base));
   };
-  const assign = async () => {
-    if (!planId) return toast.error("Choose an active plan.");
-    if (await call("assign", { planId, expiresAt: toIso(assignDate) })) setAssignDate("");
-  };
+
   const revoke = async () => {
-    if (await call("revoke", { force: protectedActive })) setConfirmRevoke(false);
+    setBusy(true);
+    const { error } = await supabase.rpc("admin_manage_user_subscription", {
+      _user_id: profile.id, _action: "revoke", _extend_days: null,
+      _new_expires_at: null, _plan_id: null, _force_revoke: protectedActive,
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Subscription revoked.");
+    setConfirmRevoke(false);
+    await onChanged();
   };
 
   return <article className="glass min-w-0 space-y-4 rounded-2xl p-4 sm:p-5">
@@ -115,26 +164,20 @@ function UserSubscriptionCard({ profile, subscription, plans, snapshot, onChange
       <div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><UserRound className="h-5 w-5" /></span><div className="min-w-0"><h3 className="break-words font-semibold">{profile.full_name || "Unnamed user"}</h3><p className="break-all text-sm text-muted-foreground">{profile.email}</p></div></div>
       <Badge variant={isCurrent ? "default" : "secondary"} className="rounded-full">{currentName}{subscription?.status === "active" && !isCurrent ? " · Expired" : ""}</Badge>
     </div>
-      <p className="text-xs text-muted-foreground">{subscription?.plan_id === "unlimited" && subscription.status === "active" ? "No expiry date set · Unlimited access" : expiry ? `Valid until ${expiry.toLocaleString()}` : "No expiry date set"}{snapshot?.plan_id === subscription?.plan_id && isCurrent ? " · Existing plan details preserved" : ""}</p>
-    <div className="grid gap-4 border-t border-border pt-4 xl:grid-cols-2">
-      <div className="space-y-2 rounded-xl border border-border bg-background/30 p-3">
-        <Label>Extend validity</Label>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="w-28"><Label className="text-xs text-muted-foreground">Add days</Label><Input type="number" min="1" max="36500" value={days} onChange={(event) => setDays(event.target.value)} /></div>
-          <span className="pb-2 text-xs text-muted-foreground">or set exact expiry</span>
-          <Input aria-label="Exact extension expiry" type="datetime-local" className="min-w-44 flex-1" value={extendDate} onChange={(event) => setExtendDate(event.target.value)} />
-          <Button size="sm" onClick={() => void extend()} disabled={busy || !subscription || subscription.plan_id === "unlimited"}><CalendarClock className="mr-1 h-4 w-4" />Extend</Button>
-        </div>
-        <p className="text-xs text-muted-foreground">Days extend from the later of today or their current expiry.</p>
+    <p className="text-xs text-muted-foreground">{subscription?.plan_id === "unlimited" && subscription.status === "active" ? "No expiry date set · Unlimited access" : expiry ? `Valid until ${expiry.toLocaleString()}` : "No expiry date set"}{snapshot?.plan_id === subscription?.plan_id && isCurrent ? " · Existing plan details preserved" : ""}</p>
+
+    <div className="grid gap-4 border-t border-border pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.8fr)]">
+      <div className="space-y-3">
+        <div><Label>Plan</Label><Select value={planId} onValueChange={selectPlan}><SelectTrigger className="mt-1"><SelectValue placeholder="Choose a plan" /></SelectTrigger><SelectContent>
+          {plans.map((plan) => <SelectItem key={plan.id} value={plan.id}>{plan.name}{!plan.is_active ? " · Inactive / grandfathered" : ""}</SelectItem>)}
+          <SelectItem value="trial">3-Day Trial</SelectItem>
+          {!plans.some((plan) => plan.id === subscription?.plan_id) && subscription?.plan_id && subscription.plan_id !== "trial" && <SelectItem value={subscription.plan_id}>{snapshot?.plan_name ?? subscription.plan_id} · Existing plan</SelectItem>}
+        </SelectContent></Select></div>
+        <div><Label htmlFor={`expires-${profile.id}`}>Expires on / Valid until</Label><Input id={`expires-${profile.id}`} type="datetime-local" className="mt-1" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></div>
       </div>
-      <div className="space-y-2 rounded-xl border border-border bg-background/30 p-3">
-        <Label>Assign or change plan</Label>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-40 flex-1"><Label className="text-xs text-muted-foreground">Active plan</Label><Select value={planId} onValueChange={setPlanId}><SelectTrigger><SelectValue placeholder="Choose a plan" /></SelectTrigger><SelectContent>{activePlans.map((plan) => <SelectItem key={plan.id} value={plan.id}>{plan.name} · {plan.duration_days} days</SelectItem>)}</SelectContent></Select></div>
-          <Input aria-label="Custom plan expiry" type="datetime-local" className="min-w-44 flex-1" value={assignDate} onChange={(event) => setAssignDate(event.target.value)} />
-          <Button size="sm" onClick={() => void assign()} disabled={busy || !activePlans.length}>Assign</Button>
-        </div>
-        <p className="text-xs text-muted-foreground">Leave custom expiry empty to use the plan duration. Remaining valid time is preserved.</p>
+      <div className="flex flex-col justify-end gap-3">
+        <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => quickAdd(7)}>+7 days</Button><Button type="button" size="sm" variant="outline" onClick={() => quickAdd(30)}>+30 days</Button><Button type="button" size="sm" variant="outline" onClick={() => quickAdd(365)}>+365 days</Button></div>
+        <Button onClick={() => void save()} disabled={busy || !planId} className="gradient-primary border-0 text-primary-foreground"><CalendarClock className="mr-2 h-4 w-4" />Save plan and validity</Button>
       </div>
     </div>
     <div className="flex justify-end border-t border-border pt-3">
@@ -142,13 +185,10 @@ function UserSubscriptionCard({ profile, subscription, plans, snapshot, onChange
     </div>
     <AlertDialog open={confirmRevoke} onOpenChange={setConfirmRevoke}>
       <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{protectedActive ? "Force revoke active plan?" : "Revoke this plan?"}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {protectedActive
-              ? `${profile.full_name || profile.email} has active ${currentName} validity until ${expiry?.toLocaleString()}. This override ends access immediately.`
-              : `This will cancel ${currentName} for ${profile.full_name || profile.email}.`}
-          </AlertDialogDescription>
+        <AlertDialogHeader><AlertDialogTitle>{protectedActive ? "Force revoke active plan?" : "Revoke this plan?"}</AlertDialogTitle>
+          <AlertDialogDescription>{protectedActive
+            ? `${profile.full_name || profile.email} has active ${currentName} validity until ${expiry?.toLocaleString()}. This override ends access immediately.`
+            : `This will cancel ${currentName} for ${profile.full_name || profile.email}.`}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel disabled={busy}>Keep plan</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={(event) => { event.preventDefault(); void revoke(); }}>{protectedActive ? "Force revoke active plan" : "Confirm revoke"}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>

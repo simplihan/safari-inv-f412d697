@@ -1156,6 +1156,10 @@ export type Database = {
         Args: { _user_id: string; _action: string; _extend_days?: number | null; _new_expires_at?: string | null; _plan_id?: string | null; _force_revoke?: boolean }
         Returns: Database["public"]["Tables"]["user_subscriptions"]["Row"]
       }
+      admin_edit_user_plan_and_date: {
+        Args: { _user_id: string; _plan_id: string; _plan_name: string; _expires_at: string | null }
+        Returns: Database["public"]["Tables"]["user_subscriptions"]["Row"]
+      }
       touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {

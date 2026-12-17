@@ -9,6 +9,24 @@ export type PaymentRequest = Database["public"]["Tables"]["payment_requests"]["R
 export type Subscription = Database["public"]["Tables"]["user_subscriptions"]["Row"];
 export type PaymentMethod = Database["public"]["Tables"]["payment_methods"]["Row"];
 export type Coupon = Database["public"]["Tables"]["coupons"]["Row"];
+export async function editUserPlanAndDate(input: { userId: string; planId: string; planName: string; expiresAt: string | null }): Promise<{ data: Subscription | null; error: string | null }> {
+  const parsed = z.object({
+    userId: z.string().uuid(),
+    planId: z.string().trim().min(1).max(100),
+    planName: z.string().trim().min(1).max(100),
+    expiresAt: z.string().datetime({ offset: true }).nullable(),
+  }).safeParse(input);
+  if (!parsed.success) return { data: null, error: parsed.error.issues[0]?.message ?? "Check the plan and expiry fields." };
+  if (!parsed.data.expiresAt && parsed.data.planId !== "unlimited") return { data: null, error: "Set an expiry date for this plan." };
+  const { data, error } = await supabase.rpc("admin_edit_user_plan_and_date", {
+    _user_id: parsed.data.userId,
+    _plan_id: parsed.data.planId,
+    _plan_name: parsed.data.planName,
+    _expires_at: parsed.data.expiresAt,
+  });
+  if (error) return { data: null, error: error.message };
+  return { data, error: null };
+}
 export type CouponQuote = { original: number; discount: number; total: number; code?: string };
 export async function previewCoupon(planId: string, code: string): Promise<CouponQuote> {
   const { data, error } = await supabase.rpc("preview_coupon", { _plan_id: planId, _code: code });

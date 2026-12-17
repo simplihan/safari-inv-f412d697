@@ -162,13 +162,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const Sidebar = (
     <aside className="w-64 shrink-0 glass-strong h-dvh sticky top-0 flex flex-col overflow-hidden p-3 border-r border-border">
-      <Link to="/app/dashboard" className="flex shrink-0 items-center gap-2 px-2 py-2">
+      <Link to="/app/dashboard" className="mb-1 flex shrink-0 items-center gap-2 border-b border-border px-2 pb-3 pt-2">
         <div className="h-9 w-9 rounded-xl gradient-primary grid place-items-center">
           <Activity className="h-5 w-5 text-primary-foreground" />
         </div>
         <span className="font-semibold tracking-tight">Pulse Safari</span>
       </Link>
-      <nav aria-label="Main navigation" className="mt-1 min-h-0 flex-1 space-y-0 overflow-y-auto overscroll-contain scrollbar-none">
+      <nav aria-label="Main navigation" className="mt-2 min-h-0 flex-1 flex flex-col justify-between gap-y-1 overflow-y-auto overscroll-contain pt-2 scrollbar-none">
         {items.map((item) => {
           const active = path === item.to;
           return (
@@ -177,7 +177,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               to={item.to}
               onClick={() => setOpen(false)}
               className={cn(
-                "flex min-h-7 items-center gap-2 rounded-xl px-3 py-1 text-[13px] font-medium transition-all",
+                "flex min-h-8 items-center gap-2 rounded-xl px-3 py-1.5 text-[13px] font-medium transition-all",
                 active
                   ? "gradient-primary text-primary-foreground shadow-md"
                   : "text-muted-foreground hover:text-foreground hover:bg-accent/40"
@@ -194,8 +194,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
-      <footer className="mt-1 shrink-0 border-t border-border px-2 pt-2 text-center text-[10px] leading-tight text-muted-foreground">
-        Copyright © 2026 by Hsn|v1.0.0
+      <footer className="mt-1 flex shrink-0 items-center justify-center gap-2 border-t border-border px-1 pt-2 text-center text-[10px] leading-tight text-muted-foreground">
+        <span>Copyright © 2026 by Hsn</span><span aria-hidden="true">|</span><span>v1.0.0</span>
       </footer>
     </aside>
   );
