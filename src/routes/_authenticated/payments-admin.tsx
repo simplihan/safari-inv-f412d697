@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Copy, Plus } from "lucide-react";
+import { Check, Copy, CreditCard, Plus } from "lucide-react";
 import { CouponsAdmin, PaymentMethodsAdmin } from "@/components/billing-management";
 import {
   type Plan, featuresOf, planSchema, qar, paymentAdminOptions,
@@ -32,15 +32,18 @@ export const Route = createFileRoute("/_authenticated/payments-admin")({
 
 function PaymentsAdmin() {
   const { isAdmin } = useAuth();
-  if (!isAdmin) return <p className="text-muted-foreground">Only admins can manage subscriptions and payments.</p>;
+  if (!isAdmin) return <p className="rounded-xl border border-border bg-card/70 p-4 text-muted-foreground">Only admins can manage subscriptions and payments.</p>;
   return <div className="space-y-6">
-    <div><h1 className="text-3xl font-bold">Subscriptions & Payments</h1><p className="text-muted-foreground mt-1">Plans, payment accounts and verification queue (QAR)</p></div>
+    <header className="glass-strong flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
+      <div><h1 className="text-2xl font-bold tracking-tight md:text-3xl">Subscriptions & Payments</h1><p className="mt-1 text-sm text-muted-foreground">Plans, payment accounts and verification queue (QAR)</p></div>
+      <Badge variant="secondary" className="w-fit gap-2 rounded-full px-3 py-1"><CreditCard className="h-3.5 w-3.5" /> Admin billing</Badge>
+    </header>
     <Tabs defaultValue="queue">
-      <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="queue">Verification queue</TabsTrigger><TabsTrigger value="plans">Plans</TabsTrigger><TabsTrigger value="accounts">QR & accounts</TabsTrigger><TabsTrigger value="coupons">Coupons</TabsTrigger></TabsList>
-      <TabsContent value="queue"><Queue /></TabsContent>
-      <TabsContent value="plans"><Plans /></TabsContent>
-      <TabsContent value="accounts"><PaymentMethodsAdmin /></TabsContent>
-      <TabsContent value="coupons"><CouponsAdmin /></TabsContent>
+      <TabsList className="glass h-auto w-full flex-wrap justify-start gap-1 rounded-xl p-1 sm:w-fit"><TabsTrigger value="queue">Verification queue</TabsTrigger><TabsTrigger value="plans">Plans</TabsTrigger><TabsTrigger value="accounts">QR & accounts</TabsTrigger><TabsTrigger value="coupons">Coupons</TabsTrigger></TabsList>
+      <TabsContent value="queue" className="mt-5"><Queue /></TabsContent>
+      <TabsContent value="plans" className="mt-5"><Plans /></TabsContent>
+      <TabsContent value="accounts" className="mt-5"><PaymentMethodsAdmin /></TabsContent>
+      <TabsContent value="coupons" className="mt-5"><CouponsAdmin /></TabsContent>
     </Tabs>
   </div>;
 }
@@ -53,8 +56,8 @@ function Plans() {
   } });
   const saved = () => { setAdding(false); void refetch(); };
   const blank: Plan = { id: "", name: "", description: "", price_qar: 1, duration_days: 30, badge_text: null, features: [], is_active: true, updated_at: "" };
-  return <div className="space-y-4 mt-4">
-    <Button variant="outline" onClick={() => setAdding(true)} disabled={adding}><Plus className="h-4 w-4 mr-2" />Add new plan</Button>
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold tracking-tight">Subscription plans</h2><p className="text-sm text-muted-foreground">Set pricing, duration and included features.</p></div><Button variant="outline" onClick={() => setAdding(true)} disabled={adding}><Plus className="h-4 w-4 mr-2" />Add new plan</Button></div>
     <div className="grid gap-4 md:grid-cols-2">{adding && <PlanEditor plan={blank} onSaved={saved} onCancel={() => setAdding(false)} />}{data?.map((p) => <PlanEditor key={JSON.stringify(p)} plan={p} onSaved={saved} />)}</div>
   </div>;
 }
@@ -75,15 +78,13 @@ function PlanEditor({ plan, onSaved, onCancel }: { plan: Plan; onSaved: () => vo
     toast.success("Plan saved"); onSaved(); qc.invalidateQueries({ queryKey: ["subscriptions"] });
   };
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-  return <div className="rounded-lg border border-border bg-popover text-popover-foreground shadow-sm p-5 space-y-3 min-w-0">
-    <div className="flex items-center justify-between"><h3 className="font-semibold capitalize">{plan.name || "New"} plan</h3><div className="flex items-center gap-2 text-sm">Active <Switch checked={f.is_active} onCheckedChange={(v) => setF({ ...f, is_active: v })} /></div></div>
-    <div><Label>Plan name</Label><Input value={f.name} onChange={set("name")} /></div>
-    <div className="grid grid-cols-2 gap-3"><div><Label>Price (QAR)</Label><Input type="number" step="0.01" value={f.price_qar} onChange={set("price_qar")} /></div><div><Label>Duration (days)</Label><Input type="number" value={f.duration_days} onChange={set("duration_days")} /></div></div>
-    <div><Label>Badge text</Label><Input value={f.badge_text} onChange={set("badge_text")} placeholder="e.g. Best Value" /></div>
-    <div><Label>Description</Label><Textarea value={f.description} onChange={set("description")} rows={2} /></div>
-    <div><Label>Features (one per line)</Label><Textarea value={f.features} onChange={set("features")} rows={4} /></div>
-    <div className="flex flex-wrap gap-2"><Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save plan"}</Button>{onCancel && <Button variant="outline" onClick={onCancel} disabled={saving}>Cancel</Button>}</div>
-  </div>;
+  return <article className="glass min-w-0 space-y-5 rounded-2xl p-5 transition-shadow hover:shadow-elevated md:p-6">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4"><div><h3 className="font-semibold tracking-tight">{f.name.trim() || "New plan"}</h3><p className="text-sm text-muted-foreground">Plan details and customer-facing preview</p></div><div className="flex items-center gap-2"><Badge variant={f.is_active ? "default" : "secondary"} className="rounded-full">{f.is_active ? "Active" : "Inactive"}</Badge><Switch aria-label="Plan active" checked={f.is_active} onCheckedChange={(v) => setF({ ...f, is_active: v })} /></div></div>
+    <div className="grid gap-4 sm:grid-cols-2"><div><Label>Plan name</Label><Input className="mt-1" value={f.name} onChange={set("name")} /></div><div className="grid grid-cols-2 gap-3"><div><Label>Price (QAR)</Label><Input className="mt-1" type="number" min="0" step="0.01" value={f.price_qar} onChange={set("price_qar")} /></div><div><Label>Duration (days)</Label><Input className="mt-1" type="number" min="1" value={f.duration_days} onChange={set("duration_days")} /></div></div></div>
+    <div className="grid gap-4 md:grid-cols-2"><div><Label>Badge text</Label><Input className="mt-1" value={f.badge_text} onChange={set("badge_text")} placeholder="e.g. Best Value" />{f.badge_text.trim() && <div className="mt-2"><Badge variant="secondary" className="rounded-full border border-primary/20 bg-primary/10 px-3 text-primary">{f.badge_text.trim()}</Badge></div>}</div><div><Label>Description</Label><Textarea className="mt-1" value={f.description} onChange={set("description")} rows={2} /></div></div>
+    <div className="grid gap-4 md:grid-cols-2"><div><Label>Features (one per line)</Label><Textarea className="mt-1" value={f.features} onChange={set("features")} rows={4} /><p className="mt-1 text-xs text-muted-foreground">Each non-empty line is shown as a feature.</p></div><div className="rounded-xl border border-border bg-background/40 p-4"><p className="mb-3 text-sm font-medium">Feature preview</p>{f.features.split("\n").map((feature) => feature.trim()).filter(Boolean).length ? <ul className="space-y-2">{f.features.split("\n").map((feature) => feature.trim()).filter(Boolean).map((feature, index) => <li key={`${index}-${feature}`} className="flex items-start gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{feature}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">Add a feature to preview it here.</p>}</div></div>
+    <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button onClick={save} disabled={saving} className="gradient-primary border-0 text-primary-foreground">{saving ? "Saving..." : "Save plan"}</Button>{onCancel && <Button variant="outline" onClick={onCancel} disabled={saving}>Cancel</Button>}</div>
+  </article>;
 }
 
 function Queue() {
@@ -102,11 +103,12 @@ function Queue() {
     qc.invalidateQueries({ queryKey: ["subscriptions"] });
   };
   const view = async (path: string) => { try { window.open(await paymentImageUrl("payment-proofs", path), "_blank", "noopener"); } catch (e) { toast.error((e as Error).message); } };
-  return <div className="mt-4 space-y-4">
-    <div className="flex gap-2">{["pending", "approved", "rejected"].map((s) => <Button key={s} size="sm" variant={status === s ? "default" : "outline"} onClick={() => setStatus(s)} className="capitalize">{s}{s === "pending" && !!data?.pending && <Badge variant="secondary" className="ml-2">{data.pending}</Badge>}</Button>)}</div>
-    {data?.requests.length ? <ul className="divide-y divide-border rounded-lg border border-border bg-popover text-popover-foreground shadow-sm">{data.requests.map((r) => <li key={r.id} className="p-4 grid gap-3 sm:flex sm:items-center sm:justify-between">
+  return <div className="space-y-4">
+    <div><h2 className="text-lg font-semibold tracking-tight">Payment verification</h2><p className="text-sm text-muted-foreground">Review submitted payments and confirm subscription access.</p></div>
+    <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected"].map((s) => <Button key={s} size="sm" variant={status === s ? "default" : "outline"} onClick={() => setStatus(s)} className={`rounded-full capitalize ${status === s ? "gradient-primary border-0 text-primary-foreground" : ""}`}>{s}{s === "pending" && !!data?.pending && <Badge variant="secondary" className="ml-2 rounded-full">{data.pending}</Badge>}</Button>)}</div>
+    {data?.requests.length ? <ul className="space-y-3">{data.requests.map((r) => <li key={r.id} className="glass grid gap-3 rounded-2xl p-4 sm:flex sm:items-center sm:justify-between sm:p-5">
       <div className="min-w-0 space-y-1">
-        <p className="font-medium break-all">{r.user_email}</p>
+        <div className="flex flex-wrap items-center gap-2"><p className="font-medium break-all">{r.user_email}</p><Badge variant={r.status === "approved" ? "default" : r.status === "pending" ? "secondary" : "destructive"} className="rounded-full capitalize">{r.status}</Badge></div>
         <p className="text-sm">{r.plan_name} · {qar(r.amount_qar)} · {r.payment_method_name || r.payment_method}</p>
         <p className="text-sm text-muted-foreground break-all flex items-center gap-1">Txn: {r.transaction_id}<Button size="icon" variant="ghost" aria-label="Copy transaction ID" title="Copy transaction ID" onClick={() => { navigator.clipboard.writeText(r.transaction_id); toast.success("Copied"); }}><Copy className="h-3.5 w-3.5" /></Button></p>
         <p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}{r.admin_note ? ` · ${r.admin_note}` : ""}</p>

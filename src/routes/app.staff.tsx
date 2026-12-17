@@ -20,6 +20,7 @@ import { useDepartments } from "@/hooks/use-departments";
 import { ConfirmationCard } from "@/components/confirmation-card";
 import { useQuery } from "@tanstack/react-query";
 import { staffPlanStatus } from "@/lib/staff-plan";
+import { RegistrationSwitch } from "@/components/registration-switch";
 
 export const Route = createFileRoute("/app/staff")({
   component: Staff,
@@ -141,6 +142,7 @@ function Staff() {
           )}
         </div>
       </div>
+      <RegistrationSwitch />
       <div className="grid gap-3">
         {filtered.map((r) => {
           const currentPlan = staffPlanStatus(planQuery.data?.subscriptions.get(r.id) ?? null, planQuery.data?.trials.get(r.id) ?? null, planQuery.data?.plans ?? []);

@@ -172,6 +172,12 @@
 }
 
 @layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
   .glass {
     background: color-mix(in oklch, var(--color-card) 70%, transparent);
     backdrop-filter: blur(20px) saturate(180%);

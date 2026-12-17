@@ -62,7 +62,7 @@ function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen grid place-items-center px-4">
+    <div className="min-h-[calc(100dvh-2.5rem)] grid place-items-center px-4">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md glass-strong rounded-2xl p-8">
         <Link to="/" className="flex items-center gap-2 justify-center mb-6">
           <div className="h-10 w-10 rounded-xl gradient-primary grid place-items-center">

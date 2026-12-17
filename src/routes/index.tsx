@@ -17,7 +17,7 @@ export const Route = createFileRoute("/")({
 
 function Landing() {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-[calc(100dvh-2.5rem)]">
       <header className="container mx-auto flex items-center justify-between px-6 py-6">
         <div className="flex items-center gap-2">
           <div className="h-9 w-9 rounded-xl gradient-primary grid place-items-center shadow-lg">
