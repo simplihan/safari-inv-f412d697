@@ -339,11 +339,11 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
   };
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="glass-strong max-h-[90vh] overflow-y-auto">
+      <DialogContent className="glass-strong w-[95vw] sm:max-w-3xl lg:max-w-4xl max-h-[90vh] overflow-hidden grid-rows-[auto_minmax(0,1fr)_auto] p-4 sm:p-5 gap-3">
         <DialogHeader><DialogTitle>Edit {user.full_name}</DialogTitle></DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2"><Label>Full name</Label><Input value={form.full_name ?? ""} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
-          <div className="col-span-2">
+        <div className="min-h-0 overflow-y-auto scrollbar-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div><Label>Full name</Label><Input value={form.full_name ?? ""} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
+          <div>
             <Label>Email {canEditEmail ? "" : "(read-only)"}</Label>
             <Input
               type="email"
@@ -383,34 +383,34 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
             </Select>
           </div>
           {isAdmin && (
-            <div className="col-span-2">
+            <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
               <Label>Roles</Label>
-              <div className="grid grid-cols-2 gap-2 mt-1">
+              <div className="grid grid-cols-2 gap-1.5 mt-1">
                 {(["admin", "manager", "supervisor", "staff"] as const).map((r) => (
-                  <label key={r} className="flex items-center gap-2 rounded-md border border-border px-3 py-2 cursor-pointer hover:bg-muted/40">
+                  <label key={r} className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 cursor-pointer hover:bg-muted/40">
                     <Checkbox checked={roles.includes(r)} onCheckedChange={() => toggleRole(r)} />
                     <span className="capitalize text-sm">{r}</span>
                   </label>
                 ))}
               </div>
-            </div>
-          )}
-          {isAdmin && (
-            <div className="col-span-2">
+              </div>
+              <div>
               <Label>Departments (multi-select)</Label>
-              <div className="grid grid-cols-2 gap-2 mt-1">
+              <div className="grid grid-cols-2 gap-1.5 mt-1">
                 {deptNames.map((d) => (
-                  <label key={d} className="flex items-center gap-2 rounded-md border border-border px-3 py-2 cursor-pointer hover:bg-muted/40">
+                  <label key={d} className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 cursor-pointer hover:bg-muted/40">
                     <Checkbox checked={extraDepts.includes(d)} onCheckedChange={() => toggleDept(d)} />
-                    <span className="text-sm">{d}</span>
+                    <span className="text-sm truncate">{d}</span>
                   </label>
                 ))}
               </div>
               <p className="text-xs text-muted-foreground mt-1">The first selected department is used as the primary.</p>
+              </div>
             </div>
           )}
           {isAdmin && (
-            <div className="col-span-2 border-t border-border pt-3 mt-1">
+            <div className="sm:col-span-2 lg:col-span-3 border-t border-border pt-2 mt-0">
               <Label className="flex items-center gap-2"><KeyRound className="h-3.5 w-3.5" /> Reset password</Label>
               <div className="flex gap-2 mt-1">
                 <Input type="password" placeholder="New password (min 8 chars)" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} />
@@ -495,14 +495,14 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="glass-strong max-h-[90vh] overflow-y-auto">
+      <DialogContent className="glass-strong w-[95vw] sm:max-w-3xl lg:max-w-4xl max-h-[90vh] overflow-hidden grid-rows-[auto_minmax(0,1fr)_auto] p-4 sm:p-5 gap-3">
         <DialogHeader><DialogTitle>Add new user</DialogTitle></DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2"><Label>Full name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
+        <div className="min-h-0 overflow-y-auto scrollbar-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div><Label>Full name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
+          <div><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
           <div><Label>Employee Number</Label><Input value={form.sgc_id} onChange={(e) => setForm({ ...form, sgc_id: e.target.value })} /></div>
           <div><Label>Mobile</Label><Input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} /></div>
-          <div className="col-span-2"><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-          <div className="col-span-2"><Label>Initial password</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="8+ characters" /></div>
+          <div><Label>Initial password</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="8+ characters" /></div>
           <div>
             <Label>Department</Label>
             <Select value={form.department || undefined} onValueChange={(department) => setForm((current) => ({ ...current, department }))} disabled={departmentLoading || !departmentOptions.length}>
@@ -523,7 +523,7 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
               </SelectContent>
             </Select>
           </div>
-          <div className="col-span-2">
+          <div>
             <Label>Status</Label>
             <Select value={form.status} onValueChange={(v: any) => setForm({ ...form, status: v })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
