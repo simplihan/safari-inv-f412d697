@@ -41,7 +41,8 @@ function MethodEditor({ method, image, onSaved, onCancel }: { method: PaymentMet
     setBusy(true); let uploaded: string | null = null;
     try {
       if (file) uploaded = await uploadPaymentImage("payment-qr", file, user.id);
-      const payload = { name: f.name.trim(), payee_name: f.payee_name.trim(), account: f.account.trim(), note: f.note.trim(), active: f.active, qr_path: uploaded ?? f.qr_path };
+      const qrUrl = uploaded ? supabase.storage.from("payment-qr").getPublicUrl(uploaded).data.publicUrl : f.qr_path;
+      const payload = { name: f.name.trim(), payee_name: f.payee_name.trim(), account: f.account.trim(), note: f.note.trim(), active: f.active, qr_path: qrUrl };
       const result = method.id ? await supabase.from("payment_methods").update(payload).eq("id", method.id) : await supabase.from("payment_methods").insert(payload);
       if (result.error) throw new Error("Unable to save payment method.");
       toast.success("Payment method saved"); await onSaved();
@@ -54,7 +55,7 @@ function MethodEditor({ method, image, onSaved, onCancel }: { method: PaymentMet
     <Label className="block">Payee name<Input value={f.payee_name} onChange={(e) => setF({ ...f, payee_name: e.target.value })} maxLength={150} /></Label>
     <Label className="block">VPA / Number<Input value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })} maxLength={200} /></Label>
     {image && <img src={image} alt={`${method.name} QR`} className="w-36 h-36 object-contain bg-qr-surface p-2 rounded-md" />}
-    <Label className="block">QR code<Input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Label>
+    <Label className="block">QR code<Input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Label>
     <Label className="block">Payment note<Input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={200} /></Label>
     <div className="flex flex-wrap gap-2 border-t border-border pt-4"><Button disabled={busy} onClick={save} className="gradient-primary border-0 text-primary-foreground"><Save className="h-4 w-4 mr-2" />{busy ? "Saving…" : "Save method"}</Button>{onCancel && <Button variant="outline" onClick={onCancel}>Cancel</Button>}{method.id && <Button size="icon" variant="outline" aria-label={`Delete ${method.name}`} title="Delete payment method" onClick={() => setDeleting(true)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</div>
     <ConfirmationCard open={deleting} title={`Delete ${method.name}?`} description="This payment method will no longer appear at checkout. Existing payment requests are preserved." destructive label="Delete method" onCancel={() => setDeleting(false)} onConfirm={async () => {

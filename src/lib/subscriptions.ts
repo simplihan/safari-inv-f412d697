@@ -61,20 +61,26 @@ export function paymentError(error: unknown): string {
   if (message.toLowerCase().includes("coupon")) return message;
   return "Unable to save this payment. Please try again.";
 }
-export function validatePaymentImage(file: File) {
-  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw new Error("Choose a PNG, JPEG or WebP image.");
+export function validatePaymentImage(file: File, allowGif = false) {
+  const acceptedTypes = allowGif ? ["image/png", "image/jpeg", "image/webp", "image/gif"] : ["image/png", "image/jpeg", "image/webp"];
+  if (!acceptedTypes.includes(file.type)) throw new Error(`Choose a ${allowGif ? "PNG, JPEG, WebP or GIF" : "PNG, JPEG or WebP"} image.`);
   if (file.size > 5 * 1024 * 1024) throw new Error("The image must be 5 MB or smaller.");
 }
 export async function uploadPaymentImage(bucket: "payment-proofs" | "payment-qr", file: File, userId: string) {
-  validatePaymentImage(file);
-  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-  const path = `${userId}/${crypto.randomUUID()}.${extension}`;
-  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: file.type });
-  if (error) throw new Error("Image upload failed. Please try again.");
+  validatePaymentImage(file, bucket === "payment-qr");
+  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/gif" ? "gif" : "jpg";
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const path = bucket === "payment-qr" ? `${userId}/payment-qr-${Date.now()}-${suffix}.${extension}` : `${userId}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: bucket === "payment-qr" });
+  if (error) {
+    console.error("Payment image upload failed", { bucket, path, contentType: file.type, size: file.size, error });
+    throw new Error(`Image upload failed: ${error.message}`);
+  }
   return path;
 }
 export async function paymentImageUrl(bucket: "payment-proofs" | "payment-qr", path: string) {
   if (!path) return "";
+  if (/^https?:\/\//i.test(path)) return path;
   const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 60);
   if (error) throw new Error("Unable to load the payment image.");
   return data.signedUrl;
