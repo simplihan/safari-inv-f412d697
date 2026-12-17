@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Copy, Send, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Send, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,19 +10,14 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { paymentError, previewCoupon, qar, referenceSchema, uploadPaymentImage, validatePaymentImage, type Plan, type PaymentMethod, type CouponQuote } from "@/lib/subscriptions";
-
-export function CopyPaymentValue({ value, label }: { value: string; label: string }) {
-  return <Button type="button" size="icon" variant="ghost" aria-label={`Copy ${label}`} title={`Copy ${label}`} onClick={async () => {
-    try { await navigator.clipboard.writeText(value); toast.success(`${label} copied`); } catch { toast.error("Copy unavailable. Please copy the displayed value."); }
-  }}><Copy className="h-4 w-4" /></Button>;
-}
+import { CheckoutPaymentSelector } from "@/components/checkout-payment-selector";
 
 export function SubscriptionCheckout({ plan, plans, methods, onPlanChange, pending, onClose }: {
   plan: Plan; plans: Plan[]; methods: (PaymentMethod & { image: string })[]; onPlanChange: (id: string) => void; pending: boolean; onClose: () => void;
 }) {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const available = methods.filter((m) => m.active && m.account && m.qr_path);
+  const available = methods.filter((m) => m.active);
   const [methodId, setMethodId] = useState(available[0]?.id ?? "");
   const [step, setStep] = useState<"selection" | "payment" | "proof">("selection");
   const [reference, setReference] = useState("");
@@ -66,17 +61,13 @@ export function SubscriptionCheckout({ plan, plans, methods, onPlanChange, pendi
     <DialogContent className="checkout-fit w-[calc(100%-1rem)] max-w-lg rounded-lg bg-popover text-popover-foreground p-4 gap-3">
       <DialogHeader className="pr-6"><DialogTitle>Subscribe · {plan.name}</DialogTitle><DialogDescription>{plan.duration_days} days · Payment in QAR</DialogDescription></DialogHeader>
       {step === "selection" ? <>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <div className="min-w-0 space-y-1"><Label htmlFor="checkout-plan">Plan</Label><Select value={plan.id} onValueChange={onPlanChange}><SelectTrigger id="checkout-plan" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{plans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} · {qar(p.price_qar)}</SelectItem>)}</SelectContent></Select></div>
-          <div className="min-w-0 space-y-1"><Label htmlFor="checkout-method">Payment method</Label><Select value={methodId} onValueChange={setMethodId}><SelectTrigger id="checkout-method" className="w-full"><SelectValue placeholder="Select" /></SelectTrigger><SelectContent>{available.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent></Select></div>
         </div>
         <div className="flex gap-2 items-end"><div className="min-w-0 flex-1 space-y-1"><Label htmlFor="coupon-code">Coupon</Label><Input id="coupon-code" value={code} onChange={(e) => { setCode(e.target.value); setQuote(null); setErrorText(""); }} placeholder="Coupon code" /></div><Button variant="outline" disabled={couponBusy || !code.trim()} onClick={apply}>{couponBusy ? "Checking…" : "Apply"}</Button></div>
       </> : step === "payment" ? <>
-        <Button type="button" variant="ghost" size="sm" className="justify-start" onClick={() => { setStep("selection"); setErrorText(""); }}><ArrowLeft className="h-4 w-4 mr-2" />Change plan or payment method</Button>
-        {method ? <div className="flex items-center gap-4 min-w-0">
-          <div className="checkout-qr shrink-0 bg-qr-surface rounded-md p-2">{method.image && <img src={method.image} alt={`${method.name} payment QR code`} className="w-full h-full object-contain" />}</div>
-          <div className="min-w-0 flex-1 space-y-1"><p className="font-semibold break-words">{method.payee_name}</p><div className="flex items-center gap-1"><p className="text-sm break-all min-w-0">{method.account}</p><CopyPaymentValue value={method.account} label="payment account" /></div><p className="text-xs text-muted-foreground break-words">{method.note}</p></div>
-        </div> : <p role="status" className="text-warning text-sm">No payment methods are available.</p>}
+        <Button type="button" variant="ghost" size="sm" className="justify-start" onClick={() => { setStep("selection"); setErrorText(""); }}><ArrowLeft className="h-4 w-4 mr-2" />Change plan</Button>
+        <CheckoutPaymentSelector methods={available} selectedMethodId={methodId} onMethodChange={setMethodId} />
       </> : <form id="payment-proof-form" onSubmit={submit} className="space-y-3">
         <Button type="button" variant="ghost" size="sm" onClick={() => { setStep("payment"); setErrorText(""); }}><ArrowLeft className="h-4 w-4 mr-2" />{method?.name} · {quote?.code ? `Coupon ${quote.code}` : plan.name}</Button>
         <div className="space-y-1"><Label htmlFor="transaction-reference">Transaction / Reference / UTR Number *</Label><Input id="transaction-reference" required minLength={3} maxLength={150} value={reference} onChange={(e) => setReference(e.target.value)} disabled={busy} /></div>

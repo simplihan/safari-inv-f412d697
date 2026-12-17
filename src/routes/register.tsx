@@ -1,9 +1,9 @@
 import { friendlyError } from "@/lib/friendly-error";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, ArrowLeft, Check, Clock3, Copy, CreditCard, Loader2 } from "lucide-react";
+import { Activity, ArrowLeft, Check, Clock3, CreditCard, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { useDepartments } from "@/hooks/use-departments";
 import { toast } from "sonner";
 import { useRegistrationStatus } from "@/hooks/use-registration-status";
 import { featuresOf, paymentImageUrl, qar, type Plan } from "@/lib/subscriptions";
+import { CheckoutPaymentSelector } from "@/components/checkout-payment-selector";
 
 export const Route = createFileRoute("/register")({ component: Register });
 
@@ -40,6 +41,7 @@ function Register() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [form, setForm] = useState({ full_name: "", sgc_id: "", email: "", mobile: "", department: "", password: "" });
   const [transactionId, setTransactionId] = useState("");
+  const [paymentMethodId, setPaymentMethodId] = useState("");
   const [loading, setLoading] = useState(false);
   const paidSelection = selection?.kind === "plan" && selection.plan.price_qar > 0;
   const selectedPlan = selection?.kind === "plan" ? selection.plan : null;
@@ -56,24 +58,21 @@ function Register() {
     },
     staleTime: 60_000,
   });
+  useEffect(() => {
+    const methods = paymentMethodsQuery.data ?? [];
+    setPaymentMethodId((current) => methods.some((method) => method.id === current) ? current : methods[0]?.id ?? "");
+  }, [paymentMethodsQuery.data]);
+  const selectedPaymentMethod = paymentMethodsQuery.data?.find((method) => method.id === paymentMethodId) ?? null;
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
-
-  const copyPaymentAccount = async (account: string) => {
-    try {
-      await navigator.clipboard.writeText(account);
-      toast.success("Payment account copied.");
-    } catch {
-      toast.error("Unable to copy the payment account.");
-    }
-  };
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selection) return toast.error("Choose a plan or the free trial first.");
     if (paidSelection && transactionId.trim().length < 3) return toast.error("Enter your payment transaction number or reference.");
     if (paidSelection && !paymentMethodsQuery.data?.length) return toast.error("Payment instructions are unavailable. Contact us before submitting a paid request.");
+    if (paidSelection && !selectedPaymentMethod) return toast.error("Choose an active payment method before submitting.");
     const current = await registration.refetch();
     if (current.data !== true) return toast.error("New access requests are currently paused.");
     if (!form.department) return toast.error("Select a department.");
@@ -93,6 +92,7 @@ function Register() {
           payment_amount: selection.kind === "trial" ? 0 : selection.plan.price_qar,
           is_trial: selection.kind === "trial",
           payment_transaction_id: paidSelection ? transactionId.trim() : null,
+          payment_method_id: paidSelection ? selectedPaymentMethod?.id : null,
         },
       },
     });
@@ -111,7 +111,7 @@ function Register() {
       <div><Label>Email</Label><Input type="email" required autoComplete="email" value={form.email} onChange={set("email")} className="mt-1 h-9" /></div>
       {paidSelection && <div className="col-span-2"><Label>Payment transaction number / reference</Label><Input required minLength={3} maxLength={150} autoComplete="off" value={transactionId} onChange={(event) => setTransactionId(event.target.value)} placeholder="Enter the transaction reference" className="mt-1 h-9" /><p className="mt-1 text-xs text-muted-foreground">Enter the reference exactly as shown by your payment provider.</p></div>}
       <div className="col-span-2"><Label>Password</Label><Input type="password" required minLength={6} autoComplete="new-password" value={form.password} onChange={set("password")} className="mt-1 h-9" /></div>
-      <Button type="submit" disabled={loading || registration.data !== true || (paidSelection && (paymentMethodsQuery.isPending || paymentMethodsQuery.isError || !paymentMethodsQuery.data?.length))} className="col-span-2 gradient-primary border-0 text-primary-foreground">
+      <Button type="submit" disabled={loading || registration.data !== true || (paidSelection && (paymentMethodsQuery.isPending || paymentMethodsQuery.isError || !paymentMethodsQuery.data?.length || !paymentMethodId))} className="col-span-2 gradient-primary border-0 text-primary-foreground">
         {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Submitting request…</> : "Submit access request"}
       </Button>
       <p className="col-span-2 text-center text-xs text-muted-foreground">Company access? <Link to="/contact" className="font-medium text-primary hover:underline">Talk to our team</Link></p>
@@ -177,10 +177,7 @@ function Register() {
                   <div className="rounded-lg border border-border bg-background/40 p-2.5"><p className="text-sm font-medium">{selectedPlan?.name}</p><p className="text-xl font-bold">{qar(selectedPlan?.price_qar ?? 0)}</p></div>
                   {paymentMethodsQuery.isPending && <p className="text-sm text-muted-foreground">Loading configured payment instructions…</p>}
                   {paymentMethodsQuery.isError && <p className="text-sm text-destructive">Unable to load payment instructions. Contact us before paying.</p>}
-                  {paymentMethodsQuery.data?.length ? <div className="max-h-48 space-y-2 overflow-y-auto">{paymentMethodsQuery.data.map((method) => <div key={method.id} className="flex items-center gap-3 rounded-lg border border-border bg-background/40 p-2">
-                    {method.image && <a href={method.image} target="_blank" rel="noreferrer" aria-label={`Open ${method.name} QR code preview`} className="shrink-0 rounded-lg ring-1 ring-border transition hover:ring-primary"><img src={method.image} alt={`${method.name} payment QR code; open image to preview`} className="h-16 w-16 rounded-lg bg-qr-surface object-contain p-1" /></a>}
-                    <div className="min-w-0 flex-1 text-sm"><p className="font-semibold">{method.name}</p>{method.payee_name && <p className="text-xs text-muted-foreground">Payee: {method.payee_name}</p>}<div className="flex items-center gap-1"><p className="min-w-0 break-all font-medium">{method.account || "Payment account not provided"}</p>{method.account.trim() && <Button type="button" size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label={`Copy ${method.name} account`} title="Copy account" onClick={() => void copyPaymentAccount(method.account)}><Copy className="h-3.5 w-3.5" /></Button>}</div>{method.note && <p className="text-xs text-muted-foreground">{method.note}</p>}</div>
-                  </div>)}</div> : !paymentMethodsQuery.isPending && !paymentMethodsQuery.isError && <p className="text-sm text-destructive">No active payment methods are configured. Contact us before submitting.</p>}
+                  {paymentMethodsQuery.data?.length ? <CheckoutPaymentSelector methods={paymentMethodsQuery.data} selectedMethodId={paymentMethodId} onMethodChange={setPaymentMethodId} /> : !paymentMethodsQuery.isPending && !paymentMethodsQuery.isError && <p className="text-sm text-destructive">No active payment methods are configured. Contact us before submitting.</p>}
                   <p className="text-xs text-muted-foreground">Pay the exact plan amount, then enter your transaction reference.</p>
                 </CardContent></Card>
                 {registrationForm}

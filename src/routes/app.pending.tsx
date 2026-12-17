@@ -67,6 +67,7 @@ function Pending() {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {(r.is_trial || r.requested_is_trial) ? <Badge variant="secondary">Amount: 0 QAR</Badge> : (r.selected_plan_id || r.requested_plan_id) ? <Badge variant="secondary">{new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(Number(r.payment_amount ?? 0))} QAR</Badge> : null}
+                  {r.payment_method_name && <Badge variant="outline">Paid with: {r.payment_method_name}</Badge>}
                 </div>
               </div>
               {canDecide && (

@@ -21,6 +21,8 @@ export type Database = {
           id: string
           is_trial: boolean
           payment_amount: number
+          payment_method_id: string | null
+          payment_method_name: string | null
           payment_transaction_id: string | null
           plan_name: string
           reviewed_at: string | null
@@ -35,6 +37,8 @@ export type Database = {
           id?: string
           is_trial?: boolean
           payment_amount?: number
+          payment_method_id?: string | null
+          payment_method_name?: string | null
           payment_transaction_id?: string | null
           plan_name: string
           reviewed_at?: string | null
@@ -49,6 +53,8 @@ export type Database = {
           id?: string
           is_trial?: boolean
           payment_amount?: number
+          payment_method_id?: string | null
+          payment_method_name?: string | null
           payment_transaction_id?: string | null
           plan_name?: string
           reviewed_at?: string | null
@@ -720,6 +726,8 @@ export type Database = {
           mobile: string | null
           notif_enabled: boolean
           payment_amount: number
+          payment_method_id: string | null
+          payment_method_name: string | null
           payment_transaction_id: string | null
           profile_image: string | null
           requested_is_trial: boolean
@@ -745,6 +753,8 @@ export type Database = {
           mobile?: string | null
           notif_enabled?: boolean
           payment_amount?: number
+          payment_method_id?: string | null
+          payment_method_name?: string | null
           payment_transaction_id?: string | null
           profile_image?: string | null
           requested_is_trial?: boolean
@@ -769,6 +779,8 @@ export type Database = {
           mobile?: string | null
           notif_enabled?: boolean
           payment_amount?: number
+          payment_method_id?: string | null
+          payment_method_name?: string | null
           payment_transaction_id?: string | null
           profile_image?: string | null
           requested_is_trial?: boolean
