@@ -56,7 +56,7 @@ function Pending() {
               <div className="flex-1">
                 <div className="flex items-center gap-2">
                   <h3 className="font-semibold">{r.full_name}</h3>
-                  <Badge variant="outline">SGC: {r.sgc_id ?? "—"}</Badge>
+                  <Badge variant="outline">Employee Number: {r.sgc_id ?? "—"}</Badge>
                   <Badge variant="secondary">{r.department ?? "—"}</Badge>
                   {(r.is_trial || r.requested_is_trial) && <Badge className="rounded-full gradient-primary border-0 text-primary-foreground">3-day trial requested</Badge>}
                   {!r.is_trial && !r.requested_is_trial && (r.selected_plan_id || r.requested_plan_id) && <Badge variant="outline" className="rounded-full">Plan requested: {r.selected_plan_name || r.selected_plan_id || r.requested_plan_id}</Badge>}

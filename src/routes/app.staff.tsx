@@ -165,7 +165,7 @@ function Staff() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="min-w-0 break-words font-semibold">{r.full_name}</p>
-                  <Badge variant="outline">{r.sgc_id}</Badge>
+                  <Badge variant="outline">Employee Number: {r.sgc_id}</Badge>
                   {r.roles.map((rl: string) => <Badge key={rl} variant="secondary" className="capitalize">{rl}</Badge>)}
                   <Badge className={
                     r.status === "approved" ? "bg-success/20 text-foreground border-success/40" :
@@ -345,7 +345,7 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
           </div>
-          <div><Label>SGC ID</Label><Input value={form.sgc_id ?? ""} onChange={(e) => setForm({ ...form, sgc_id: e.target.value })} /></div>
+          <div><Label>Employee Number</Label><Input value={form.sgc_id ?? ""} onChange={(e) => setForm({ ...form, sgc_id: e.target.value })} /></div>
           <div>
             <Label>Department</Label>
             <Select value={form.department ?? ""} onValueChange={(v) => setForm({ ...form, department: v })}>
@@ -434,7 +434,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
 
   const submit = async () => {
     if (!form.email || form.password.length < 8 || !form.full_name || !form.sgc_id) {
-      return toast.error("Fill name, SGC, email and 8+ char password");
+      return toast.error("Fill name, employee number, email and 8+ char password");
     }
     setBusy(true);
     try {
@@ -453,7 +453,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
         <DialogHeader><DialogTitle>Add new user</DialogTitle></DialogHeader>
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2"><Label>Full name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
-          <div><Label>SGC ID</Label><Input value={form.sgc_id} onChange={(e) => setForm({ ...form, sgc_id: e.target.value })} /></div>
+          <div><Label>Employee Number</Label><Input value={form.sgc_id} onChange={(e) => setForm({ ...form, sgc_id: e.target.value })} /></div>
           <div><Label>Mobile</Label><Input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} /></div>
           <div className="col-span-2"><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
           <div className="col-span-2"><Label>Initial password</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="8+ characters" /></div>

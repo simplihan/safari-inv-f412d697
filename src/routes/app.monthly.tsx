@@ -184,7 +184,7 @@ function MonthlyReports() {
     const { label } = monthRange(ym);
     const summary = aggregated.map((a) => ({
       Name: a.name,
-      "SGC ID": a.sgc_id,
+      "Employee Number": a.sgc_id,
       Department: a.department,
       "Total Minutes": a.total_minutes,
       "Total (h:m)": fmtDuration(a.total_minutes),
@@ -198,7 +198,7 @@ function MonthlyReports() {
         const p = profiles[r.user_id] ?? {};
         return {
           Name: p.full_name ?? "—",
-          "SGC ID": p.sgc_id ?? "—",
+          "Employee Number": p.sgc_id ?? "—",
           Department: p.department ?? "—",
           Reason: r.reason,
           Remarks: r.remarks ?? "",
@@ -286,7 +286,7 @@ function MonthlyReports() {
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search name or SGC…"
+              placeholder="Search name or employee number…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="h-9 w-[200px] rounded-md border border-input bg-background pl-9 pr-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -338,7 +338,7 @@ function MonthlyReports() {
               <thead className="text-left text-muted-foreground">
                 <tr>
                   <th className="py-2">Name</th>
-                  <th>SGC</th>
+                  <th>Employee Number</th>
                   <th>Department</th>
                   <th>Sessions</th>
                   <th>Total</th>

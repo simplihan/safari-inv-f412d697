@@ -32,7 +32,7 @@ const PROFILE_FIELDS: Record<string, string> = {
   status: "Status",
   profile_image: "Profile image",
   notif_enabled: "Notifications",
-  sgc_id: "SGC ID",
+  sgc_id: "Employee Number",
 };
 
 interface AuditRow {

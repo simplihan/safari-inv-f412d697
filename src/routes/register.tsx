@@ -105,7 +105,7 @@ function Register() {
   const registrationForm = (
     <motion.form onSubmit={onSubmit} className="glass-strong grid w-full grid-cols-2 gap-2.5 rounded-2xl p-3 sm:gap-3 sm:p-4">
       <div className="col-span-2"><Label>Full name</Label><Input required autoComplete="name" value={form.full_name} onChange={set("full_name")} className="mt-1 h-9" /></div>
-      <div><Label>SGC ID</Label><Input required autoComplete="off" value={form.sgc_id} onChange={set("sgc_id")} className="mt-1 h-9" /></div>
+      <div><Label>Employee Number</Label><Input required autoComplete="off" value={form.sgc_id} onChange={set("sgc_id")} className="mt-1 h-9" /></div>
       <div><Label>Department</Label><Select value={form.department} onValueChange={(department) => setForm((current) => ({ ...current, department }))}><SelectTrigger className="mt-1 h-9"><SelectValue placeholder="Select" /></SelectTrigger><SelectContent>{deptNames.map((department) => <SelectItem key={department} value={department}>{department}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>Mobile</Label><Input type="tel" autoComplete="tel" value={form.mobile} onChange={set("mobile")} className="mt-1 h-9" /></div>
       <div><Label>Email</Label><Input type="email" required autoComplete="email" value={form.email} onChange={set("email")} className="mt-1 h-9" /></div>

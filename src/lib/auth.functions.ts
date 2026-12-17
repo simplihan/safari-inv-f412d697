@@ -27,15 +27,15 @@ export const signInWithSgcId = createServerFn({ method: "POST" })
       .select("email, status, created_at")
       .eq("sgc_id", data.sgc_id.trim())
       .order("created_at", { ascending: true });
-    // Always return a generic error to avoid SGC enumeration.
-    const genericMsg = "Invalid SGC ID or password.";
+    // Always return a generic error to avoid employee-number enumeration.
+    const genericMsg = "Invalid employee number or password.";
     const candidates = (profs ?? []).filter((p: any) => !!p?.email);
     if (candidates.length === 0) return fail(genericMsg);
 
     const auth = createClient(url, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
-    // An SGC ID may (unexpectedly) map to more than one account: try each.
+    // An employee number may unexpectedly map to more than one account: try each.
     let matched: { email: string; status: string } | null = null;
     let session: { access_token: string; refresh_token: string } | null = null;
     for (const cand of candidates) {

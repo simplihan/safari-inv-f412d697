@@ -94,7 +94,7 @@ function Profile() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Full name</Label><Input value={profile.full_name} disabled /></div>
-            <div><Label>SGC ID</Label><Input value={profile.sgc_id ?? ""} disabled /></div>
+            <div><Label>Employee Number</Label><Input value={profile.sgc_id ?? ""} disabled /></div>
             <div><Label>Email</Label><Input value={profile.email} disabled /></div>
             <div><Label>Department</Label><Input value={profile.department ?? ""} disabled /></div>
             <div className="col-span-2"><Label>Mobile</Label><Input value={mobile} onChange={(e) => setMobile(e.target.value)} /></div>

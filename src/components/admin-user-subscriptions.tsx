@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, ShieldAlert, UserRound } from "lucide-react";
+import { CalendarClock, Search, ShieldAlert, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { editUserPlanAndDate } from "@/lib/subscriptions";
@@ -13,7 +13,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import type { Database } from "@/integrations/supabase/types";
 
 type Subscription = Database["public"]["Tables"]["user_subscriptions"]["Row"];
-type Profile = Pick<Database["public"]["Tables"]["profiles"]["Row"], "id" | "full_name" | "email">;
+type Profile = Pick<Database["public"]["Tables"]["profiles"]["Row"], "id" | "full_name" | "email" | "sgc_id">;
 type Plan = Pick<Database["public"]["Tables"]["subscription_plans"]["Row"], "id" | "name" | "duration_days" | "is_active">;
 type PlanSnapshot = Database["public"]["Tables"]["user_subscription_plan_snapshots"]["Row"];
 
@@ -26,11 +26,12 @@ const localDateTime = (value: Date | string | null | undefined) => {
 
 export function AdminUserSubscriptions() {
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
   const query = useQuery({
     queryKey: ["admin-user-subscription-controls"],
     queryFn: async () => {
       const [profiles, subscriptions, plans, snapshots] = await Promise.all([
-        supabase.from("profiles").select("id, full_name, email").order("full_name"),
+        supabase.from("profiles").select("id, full_name, email, sgc_id").order("full_name"),
         supabase.from("user_subscriptions").select("*"),
         supabase.from("subscription_plans").select("id, name, duration_days, is_active").order("duration_days"),
         supabase.from("user_subscription_plan_snapshots").select("*"),
@@ -57,9 +58,24 @@ export function AdminUserSubscriptions() {
   if (query.isPending) return <p className="py-8 text-center text-sm text-muted-foreground">Loading user subscriptions…</p>;
   if (query.isError) return <div className="glass rounded-xl p-5 text-sm text-destructive">Unable to load subscription controls. Confirm admin access and retry.<Button className="ml-3" size="sm" variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>;
 
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredProfiles = query.data.profiles.filter((profile) =>
+    !normalizedSearch
+    || profile.full_name.toLowerCase().includes(normalizedSearch)
+    || (profile.sgc_id ?? "").toLowerCase().includes(normalizedSearch)
+  );
+
   return <section className="space-y-4">
     <div><h2 className="text-lg font-semibold tracking-tight">User subscription controls</h2><p className="text-sm text-muted-foreground">Choose the plan and exact validity date together. Existing active monthly and yearly plans cannot be shortened unless you explicitly switch plans.</p></div>
-    {query.data.profiles.map((profile) => <UserSubscriptionCard
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="relative min-w-0 flex-1">
+        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by employee name or employee number..." aria-label="Search by employee name or employee number" className="pl-9 pr-10" />
+        {search && <Button type="button" variant="ghost" size="icon" aria-label="Clear employee search" title="Clear search" onClick={() => setSearch("")} className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2"><X className="h-4 w-4" /></Button>}
+      </div>
+      {normalizedSearch && <Badge variant="secondary" className="w-fit shrink-0">{filteredProfiles.length} result{filteredProfiles.length === 1 ? "" : "s"}</Badge>}
+    </div>
+    {filteredProfiles.map((profile) => <UserSubscriptionCard
       key={profile.id}
       profile={profile}
       subscription={query.data.subscriptions.get(profile.id) ?? null}
@@ -67,6 +83,7 @@ export function AdminUserSubscriptions() {
       snapshot={query.data.snapshots.get(profile.id) ?? null}
       onChanged={refresh}
     />)}
+    {filteredProfiles.length === 0 && <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{normalizedSearch ? "No matching employees found" : "No employees found."}</p>}
   </section>;
 }
 

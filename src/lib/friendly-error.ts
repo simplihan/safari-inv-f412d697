@@ -11,7 +11,7 @@ export function friendlyError(error: unknown): string {
     return "Please stop your current activity before starting a new one.";
   }
   if (msg.includes("sgc id is already registered") || msg.includes("profiles_sgc_id_unique_ci")) {
-    return "This SGC ID is already registered.";
+    return "This employee number is already registered.";
   }
   if (msg.includes("mobile number is already registered") || msg.includes("profiles_mobile_unique_digits")) {
     return "This mobile number is already registered.";

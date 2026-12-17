@@ -70,13 +70,13 @@ function Login() {
         <p className="text-sm text-muted-foreground text-center mt-1">Sign in to continue</p>
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <div>
-            <Label>SGC ID</Label>
+            <Label>Employee Number</Label>
             <Input
               type="text"
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="SGC2931"
+              placeholder="Enter employee number"
               className="mt-1"
             />
           </div>
