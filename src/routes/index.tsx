@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { ArrowRight, Activity, Clock, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, Activity, Building2, Clock, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
@@ -30,7 +30,7 @@ function Landing() {
           <span className="text-base font-semibold tracking-tight sm:text-lg">Pulse Safari</span>
         </Link>
         <nav aria-label="Public navigation" className="flex items-center gap-1 sm:gap-2">
-          <Button asChild variant="ghost" size="sm"><Link to="/contact">Corporate</Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link to="/contact">Contact us</Link></Button>
           <Button asChild variant="ghost" size="sm"><Link to="/login">Sign in</Link></Button>
           <Button asChild size="sm" className="gradient-primary border-0 text-primary-foreground sm:h-9 sm:px-4"><Link to="/register">Request access</Link></Button>
         </nav>
@@ -51,16 +51,18 @@ function Landing() {
             <div className="mt-6 flex flex-wrap justify-center gap-2.5 sm:mt-8 sm:gap-3">
               <Button asChild className="gradient-primary border-0 text-primary-foreground shadow-lg"><Link to="/login">Sign in</Link></Button>
               <Button asChild variant="outline"><Link to="/register">Request access <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
-              <Button asChild variant="ghost"><Link to="/contact">Contact sales</Link></Button>
+              <Button asChild variant="outline" className="group rounded-xl border-primary/30 bg-primary/5 text-primary shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/10 hover:text-primary hover:shadow-elevated">
+                <Link to="/contact"><Building2 className="mr-2 h-4 w-4 transition-transform group-hover:scale-105" />Corporate Sales</Link>
+              </Button>
             </div>
           </motion.div>
         </section>
 
         <section aria-label="Platform features" className="mt-7 grid gap-3 sm:mt-9 sm:grid-cols-3 sm:gap-4">
           {features.map(({ icon: Icon, title, desc }, index) => (
-            <motion.article key={title} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 * index + 0.12 }} className="glass flex items-center gap-3 rounded-2xl p-3 text-left sm:items-start sm:gap-0 sm:p-4">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl gradient-primary sm:h-10 sm:w-10"><Icon className="h-4 w-4 text-primary-foreground sm:h-5 sm:w-5" /></div>
-              <div className="sm:ml-0 sm:mt-3"><h2 className="text-sm font-semibold sm:text-base">{title}</h2><p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">{desc}</p></div>
+            <motion.article key={title} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 * index + 0.12 }} className="glass flex items-start gap-4 rounded-2xl p-4 text-left sm:p-5">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl gradient-primary shadow-sm ring-1 ring-primary/20"><Icon className="h-5 w-5 text-primary-foreground" /></div>
+              <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold sm:text-base">{title}</h2><p className="mt-1 text-xs text-muted-foreground sm:text-sm">{desc}</p></div>
             </motion.article>
           ))}
         </section>
