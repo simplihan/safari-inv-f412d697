@@ -168,7 +168,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <span className="font-semibold tracking-tight">Break Pulse</span>
       </Link>
-      <nav aria-label="Main navigation" className="mt-2 min-h-0 flex-1 flex flex-col justify-between gap-y-1 overflow-y-auto overscroll-contain pt-2 scrollbar-none">
+      <nav aria-label="Main navigation" className="min-h-0 flex-1 flex flex-col gap-1 overflow-y-auto overscroll-contain pt-3 scrollbar-none">
         {items.map((item) => {
           const active = path === item.to;
           return (
