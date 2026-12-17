@@ -5,7 +5,11 @@ on:
     branches: [main]
     paths:
       - 'supabase/migrations/**'
+      - 'drizzle/migrations/**'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   migrate:
@@ -22,5 +26,54 @@ jobs:
         with:
           version: latest
 
-      - name: Push new migrations to Supabase
-        run: supabase db push --remote=ghystvzkxexluvnmavhk --yes
+      - name: Stage unrepresented Drizzle migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(drizzle/migrations/*.sql)
+          if (( ${#files[@]} == 0 )); then
+            echo "No Drizzle SQL migrations to stage."
+            exit 0
+          fi
+          journal="drizzle/migrations/meta/_journal.json"
+          if [[ ! -f "$journal" ]]; then
+            echo "Missing Drizzle migration journal: $journal" >&2
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            base="$(basename "$file")"
+            tag="${base%.sql}"
+            when="$(jq -er --arg tag "$tag" '.entries[] | select(.tag == $tag) | .when' "$journal")"
+            timestamp="$(date -u -d "@$((when / 1000))" +%Y%m%d%H%M%S)"
+            duplicate=false
+            for existing in supabase/migrations/*.sql; do
+              [[ -f "$existing" ]] || continue
+              if cmp -s "$file" "$existing"; then
+                echo "Skipping exact SQL duplicate: $file matches $existing"
+                duplicate=true
+                break
+              fi
+              existing_base="$(basename "$existing")"
+              existing_version="${existing_base%%_*}"
+              if [[ "$existing_version" == "$timestamp" ]]; then
+                echo "Migration version collision: $existing and $file both use $timestamp" >&2
+                exit 1
+              fi
+            done
+            [[ "$duplicate" == true ]] && continue
+            target="supabase/migrations/${timestamp}_${tag}.sql"
+            if [[ -e "$target" ]]; then
+              if cmp -s "$file" "$target"; then
+                echo "Already staged: $target"
+                continue
+              fi
+              echo "Refusing to overwrite different migration contents: $target" >&2
+              exit 1
+            fi
+            cp -- "$file" "$target"
+            echo "Staged $file as $target"
+          done
+
+      - name: Push pending migrations to Supabase
+        run: supabase db push --remote=ghystvzkxexluvnmavhk --include-all --yes

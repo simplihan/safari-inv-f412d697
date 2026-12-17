@@ -30,3 +30,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local environment and generated build output
+.env
+.env.*
+!.env.example
+.output/
+.nitro/
+.vinxi/
+node_modules/
