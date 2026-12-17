@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, ArrowLeft, Check, Clock3, CreditCard, Loader2 } from "lucide-react";
+import { Activity, ArrowLeft, Check, Clock3, Copy, CreditCard, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +49,7 @@ function Register() {
     queryFn: async () => {
       const { data, error } = await supabase.from("payment_methods").select("*").eq("active", true).order("created_at");
       if (error) throw error;
-      return Promise.all((data ?? []).filter((method) => method.account.trim()).map(async (method) => ({
+      return Promise.all((data ?? []).map(async (method) => ({
         ...method,
         image: method.qr_path ? await paymentImageUrl("payment-qr", method.qr_path).catch(() => "") : "",
       })));
@@ -59,6 +59,15 @@ function Register() {
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  const copyPaymentAccount = async (account: string) => {
+    try {
+      await navigator.clipboard.writeText(account);
+      toast.success("Payment account copied.");
+    } catch {
+      toast.error("Unable to copy the payment account.");
+    }
+  };
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -159,7 +168,7 @@ function Register() {
           ) : (
             <motion.div key="registration-form" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="mx-auto max-w-6xl">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 p-2.5">
-                <div className="flex items-center gap-2"><Badge className="rounded-full gradient-primary border-0 text-primary-foreground">Selected</Badge><span className="text-sm font-medium">{selection.kind === "trial" ? "3-Day Free Trial" : `${selection.plan.name} ? ${qar(selection.plan.price_qar)}`}</span></div>
+                <div className="flex items-center gap-2"><Badge className="rounded-full gradient-primary border-0 text-primary-foreground">Selected</Badge><span className="text-sm font-medium">{selection.kind === "trial" ? "3-Day Free Trial" : `${selection.plan.name}  |  ${qar(selection.plan.price_qar)}`}</span></div>
                 <Button type="button" variant="ghost" size="sm" onClick={() => { setSelection(null); setTransactionId(""); }}><ArrowLeft className="mr-1 h-4 w-4" /> Change plan</Button>
               </div>
               {paidSelection ? <div className="grid items-start gap-3 lg:grid-cols-2">
@@ -169,8 +178,8 @@ function Register() {
                   {paymentMethodsQuery.isPending && <p className="text-sm text-muted-foreground">Loading configured payment instructions…</p>}
                   {paymentMethodsQuery.isError && <p className="text-sm text-destructive">Unable to load payment instructions. Contact us before paying.</p>}
                   {paymentMethodsQuery.data?.length ? <div className="max-h-48 space-y-2 overflow-y-auto">{paymentMethodsQuery.data.map((method) => <div key={method.id} className="flex items-center gap-3 rounded-lg border border-border bg-background/40 p-2">
-                    {method.image && <img src={method.image} alt={`${method.name} payment QR`} className="h-16 w-16 shrink-0 rounded-md bg-qr-surface object-contain p-1" />}
-                    <div className="min-w-0 text-sm"><p className="font-semibold">{method.name}</p>{method.payee_name && <p className="text-xs text-muted-foreground">Payee: {method.payee_name}</p>}<p className="break-all font-medium">{method.account}</p>{method.note && <p className="text-xs text-muted-foreground">{method.note}</p>}</div>
+                    {method.image && <a href={method.image} target="_blank" rel="noreferrer" aria-label={`Open ${method.name} QR code preview`} className="shrink-0 rounded-lg ring-1 ring-border transition hover:ring-primary"><img src={method.image} alt={`${method.name} payment QR code; open image to preview`} className="h-16 w-16 rounded-lg bg-qr-surface object-contain p-1" /></a>}
+                    <div className="min-w-0 flex-1 text-sm"><p className="font-semibold">{method.name}</p>{method.payee_name && <p className="text-xs text-muted-foreground">Payee: {method.payee_name}</p>}<div className="flex items-center gap-1"><p className="min-w-0 break-all font-medium">{method.account || "Payment account not provided"}</p>{method.account.trim() && <Button type="button" size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label={`Copy ${method.name} account`} title="Copy account" onClick={() => void copyPaymentAccount(method.account)}><Copy className="h-3.5 w-3.5" /></Button>}</div>{method.note && <p className="text-xs text-muted-foreground">{method.note}</p>}</div>
                   </div>)}</div> : !paymentMethodsQuery.isPending && !paymentMethodsQuery.isError && <p className="text-sm text-destructive">No active payment methods are configured. Contact us before submitting.</p>}
                   <p className="text-xs text-muted-foreground">Pay the exact plan amount, then enter your transaction reference.</p>
                 </CardContent></Card>
