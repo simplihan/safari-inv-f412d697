@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Check, Copy, CreditCard, Plus } from "lucide-react";
 import { CouponsAdmin, PaymentMethodsAdmin } from "@/components/billing-management";
+import { CorporateInquiriesAdmin } from "@/components/corporate-inquiries-admin";
 import {
   type Plan, featuresOf, planSchema, qar, paymentAdminOptions,
   paymentImageUrl, paymentError,
@@ -39,11 +40,12 @@ function PaymentsAdmin() {
       <Badge variant="secondary" className="w-fit gap-2 rounded-full px-3 py-1"><CreditCard className="h-3.5 w-3.5" /> Admin billing</Badge>
     </header>
     <Tabs defaultValue="queue">
-      <TabsList className="glass h-auto w-full flex-wrap justify-start gap-1 rounded-xl p-1 sm:w-fit"><TabsTrigger value="queue">Verification queue</TabsTrigger><TabsTrigger value="plans">Plans</TabsTrigger><TabsTrigger value="accounts">QR & accounts</TabsTrigger><TabsTrigger value="coupons">Coupons</TabsTrigger></TabsList>
+      <TabsList className="glass h-auto w-full flex-wrap justify-start gap-1 rounded-xl p-1 sm:w-fit"><TabsTrigger value="queue">Verification queue</TabsTrigger><TabsTrigger value="plans">Plans</TabsTrigger><TabsTrigger value="accounts">QR & accounts</TabsTrigger><TabsTrigger value="coupons">Coupons</TabsTrigger><TabsTrigger value="corporate">Corporate inquiries</TabsTrigger></TabsList>
       <TabsContent value="queue" className="mt-5"><Queue /></TabsContent>
       <TabsContent value="plans" className="mt-5"><Plans /></TabsContent>
       <TabsContent value="accounts" className="mt-5"><PaymentMethodsAdmin /></TabsContent>
       <TabsContent value="coupons" className="mt-5"><CouponsAdmin /></TabsContent>
+      <TabsContent value="corporate" className="mt-5"><CorporateInquiriesAdmin /></TabsContent>
     </Tabs>
   </div>;
 }

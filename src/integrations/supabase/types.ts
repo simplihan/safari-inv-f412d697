@@ -122,6 +122,45 @@ export type Database = {
         }
         Relationships: []
       }
+      corporate_inquiries: {
+        Row: {
+          company_name: string
+          contact_name: string
+          created_at: string
+          email: string
+          expected_users: string
+          id: string
+          message: string
+          status: string
+          updated_at: string
+          whatsapp: string
+        }
+        Insert: {
+          company_name: string
+          contact_name: string
+          created_at?: string
+          email: string
+          expected_users: string
+          id?: string
+          message: string
+          status?: string
+          updated_at?: string
+          whatsapp: string
+        }
+        Update: {
+          company_name?: string
+          contact_name?: string
+          created_at?: string
+          email?: string
+          expected_users?: string
+          id?: string
+          message?: string
+          status?: string
+          updated_at?: string
+          whatsapp?: string
+        }
+        Relationships: []
+      }
       departments: {
         Row: {
           created_at: string
@@ -635,6 +674,8 @@ export type Database = {
           mobile: string | null
           notif_enabled: boolean
           profile_image: string | null
+          requested_is_trial: boolean
+          requested_plan_id: string | null
           sgc_id: string | null
           status: Database["public"]["Enums"]["user_status"]
           updated_at: string
@@ -652,6 +693,8 @@ export type Database = {
           mobile?: string | null
           notif_enabled?: boolean
           profile_image?: string | null
+          requested_is_trial?: boolean
+          requested_plan_id?: string | null
           sgc_id?: string | null
           status?: Database["public"]["Enums"]["user_status"]
           updated_at?: string
@@ -668,6 +711,8 @@ export type Database = {
           mobile?: string | null
           notif_enabled?: boolean
           profile_image?: string | null
+          requested_is_trial?: boolean
+          requested_plan_id?: string | null
           sgc_id?: string | null
           status?: Database["public"]["Enums"]["user_status"]
           updated_at?: string

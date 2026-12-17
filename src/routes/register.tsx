@@ -1,103 +1,147 @@
 import { friendlyError } from "@/lib/friendly-error";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { Activity, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
+import { Activity, ArrowLeft, Check, Clock3, Loader2, Mail, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { useDepartments } from "@/hooks/use-departments";
 import { toast } from "sonner";
 import { useRegistrationStatus } from "@/hooks/use-registration-status";
+import { featuresOf, qar, type Plan } from "@/lib/subscriptions";
 
 export const Route = createFileRoute("/register")({ component: Register });
+
+type Selection = { kind: "trial" } | { kind: "plan"; plan: Plan };
 
 function Register() {
   const navigate = useNavigate();
   const registration = useRegistrationStatus();
   const { names: deptNames } = useDepartments();
-  const [form, setForm] = useState({
-    full_name: "",
-    sgc_id: "",
-    email: "",
-    mobile: "",
-    department: "",
-    password: "",
+  const plansQuery = useQuery({
+    queryKey: ["public-active-subscription-plans"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("subscription_plans")
+        .select("*")
+        .eq("is_active", true)
+        .order("duration_days");
+      if (error) throw error;
+      return data ?? [];
+    },
+    staleTime: 60_000,
   });
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [form, setForm] = useState({ full_name: "", sgc_id: "", email: "", mobile: "", department: "", password: "" });
   const [loading, setLoading] = useState(false);
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm({ ...form, [k]: e.target.value });
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((current) => ({ ...current, [key]: event.target.value }));
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selection) return toast.error("Choose a plan or the free trial first.");
     const current = await registration.refetch();
     if (current.data !== true) return toast.error("New access requests are currently paused.");
-    if (!form.department) return toast.error("Select a department");
+    if (!form.department) return toast.error("Select a department.");
     setLoading(true);
-
-    const redirectUrl = `${window.location.origin}/login`;
     const { error } = await supabase.auth.signUp({
       email: form.email,
       password: form.password,
       options: {
-        emailRedirectTo: redirectUrl,
+        emailRedirectTo: `${window.location.origin}/login`,
         data: {
           full_name: form.full_name,
           sgc_id: form.sgc_id,
           mobile: form.mobile,
           department: form.department,
+          plan_id: selection.kind === "plan" ? selection.plan.id : null,
+          is_trial: selection.kind === "trial",
         },
       },
     });
     setLoading(false);
     if (error) return toast.error(friendlyError(error));
-    toast.success("Request submitted. You'll be notified once approved.");
+    toast.success("Request submitted. An administrator will review it.");
     navigate({ to: "/login" });
   };
 
   return (
-    <div className="min-h-[calc(100dvh-2.5rem)] grid place-items-center px-4 py-10">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-lg glass-strong rounded-2xl p-8"
-      >
-        <Link to="/" className="flex items-center gap-2 justify-center mb-6">
-          <div className="h-10 w-10 rounded-xl gradient-primary grid place-items-center">
-            <Activity className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <span className="font-semibold">Pulse Safari</span>
+    <div className="min-h-[calc(100dvh-2.5rem)] px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto w-full max-w-6xl">
+        <Link to="/" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <Activity className="h-5 w-5 text-primary" /> <span className="font-semibold text-foreground">Pulse Safari</span>
         </Link>
-        <h1 className="text-2xl font-bold text-center">Request access</h1>
-        <p className="text-sm text-muted-foreground text-center mt-1">An admin or manager will approve your account.</p>
-        {registration.data === false && <p role="alert" className="mt-4 text-sm text-warning text-center">New access requests are paused. Please try again later.</p>}
-        {registration.isError && <p role="alert" className="mt-4 text-sm text-destructive">Unable to check registration availability.</p>}
-        <form onSubmit={onSubmit} className="mt-6 grid grid-cols-2 gap-4">
-          <div className="col-span-2"><Label>Full name</Label><Input required value={form.full_name} onChange={set("full_name")} className="mt-1" /></div>
-          <div><Label>SGC ID</Label><Input required value={form.sgc_id} onChange={set("sgc_id")} className="mt-1" /></div>
-          <div>
-            <Label>Department</Label>
-            <Select value={form.department} onValueChange={(v) => setForm({ ...form, department: v })}>
-              <SelectTrigger className="mt-1"><SelectValue placeholder="Select department" /></SelectTrigger>
-              <SelectContent>
-                {deptNames.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div><Label>Mobile</Label><Input value={form.mobile} onChange={set("mobile")} className="mt-1" /></div>
-          <div><Label>Email</Label><Input type="email" required value={form.email} onChange={set("email")} className="mt-1" /></div>
-          <div className="col-span-2"><Label>Password</Label><Input type="password" required minLength={6} value={form.password} onChange={set("password")} className="mt-1" /></div>
-          <Button type="submit" disabled={loading || registration.data !== true} className="col-span-2 gradient-primary text-primary-foreground border-0">
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit request"}
-          </Button>
-        </form>
-        <p className="mt-6 text-sm text-center text-muted-foreground">
-          Already approved? <Link to="/login" className="text-primary font-medium">Sign in</Link>
-        </p>
-      </motion.div>
+        <div className="mb-5 text-center">
+          <Badge variant="secondary" className="rounded-full px-3">Step {selection ? "2" : "1"} of 2</Badge>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Request access</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{selection ? "Complete your details to send your access request." : "Choose a subscription plan or start with a 3-day free trial."}</p>
+        </div>
+
+        {registration.data === false && <p role="alert" className="mb-4 rounded-xl border border-warning/30 bg-warning/10 p-3 text-center text-sm">New access requests are paused. Please contact us if your company needs access.</p>}
+        {registration.isError && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center text-sm text-destructive">Unable to check registration availability.</p>}
+        {plansQuery.isError && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center text-sm text-destructive">Unable to load subscription plans. You can still choose the free trial or contact us for help.</p>}
+
+        <AnimatePresence mode="wait">
+          {!selection ? (
+            <motion.div key="choose-plan" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {plansQuery.data?.map((plan) => (
+                  <Card key={plan.id} className="glass transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-elevated">
+                    <CardContent className="flex h-full flex-col p-5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div><h2 className="font-semibold tracking-tight">{plan.name}</h2><p className="mt-1 text-sm text-muted-foreground">{plan.duration_days} days</p></div>
+                        {plan.badge_text && <Badge variant="secondary" className="shrink-0 rounded-full border border-primary/20 bg-primary/10 text-primary">{plan.badge_text}</Badge>}
+                      </div>
+                      <p className="mt-4 text-2xl font-bold">{qar(plan.price_qar)}</p>
+                      {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
+                      {!!featuresOf(plan).length && <ul className="mt-4 flex-1 space-y-2 border-t border-border pt-4">{featuresOf(plan).map((feature) => <li key={feature} className="flex items-start gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{feature}</span></li>)}</ul>}
+                      <Button className="mt-5 w-full gradient-primary border-0 text-primary-foreground" onClick={() => setSelection({ kind: "plan", plan })}>Choose {plan.name}</Button>
+                    </CardContent>
+                  </Card>
+                ))}
+                <Card className="glass border-primary/25 bg-primary/5 transition-all hover:-translate-y-0.5 hover:shadow-elevated">
+                  <CardContent className="flex h-full flex-col p-5">
+                    <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold tracking-tight">3-Day Free Trial</h2><p className="mt-1 text-sm text-muted-foreground">Explore Pulse Safari</p></div><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Clock3 className="h-5 w-5" /></div></div>
+                    <p className="mt-4 text-2xl font-bold">Free</p>
+                    <p className="mt-2 text-sm text-muted-foreground">Expires at 12:00 AM Qatar time after three calendar days, starting after your request is approved.</p>
+                    <ul className="mt-4 flex-1 space-y-2 border-t border-border pt-4"><li className="flex items-start gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>One trial per account</span></li><li className="flex items-start gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>No payment details needed</span></li></ul>
+                    <Button className="mt-5 w-full gradient-primary border-0 text-primary-foreground" onClick={() => setSelection({ kind: "trial" })}>Choose free trial</Button>
+                  </CardContent>
+                </Card>
+              </div>
+              {plansQuery.isPending && <p className="py-8 text-center text-sm text-muted-foreground">Loading available plans?</p>}
+              <p className="text-center text-sm text-muted-foreground">Need a team or company plan? <Link to="/contact" className="font-medium text-primary hover:underline">Contact us</Link></p>
+            </motion.div>
+          ) : (
+            <motion.div key="registration-form" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="mx-auto max-w-2xl">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+                <div className="flex items-center gap-2"><Badge className="rounded-full gradient-primary border-0 text-primary-foreground">Selected</Badge><span className="text-sm font-medium">{selection.kind === "trial" ? "3-Day Free Trial" : `${selection.plan.name} ? ${qar(selection.plan.price_qar)}`}</span></div>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setSelection(null)}><ArrowLeft className="mr-1 h-4 w-4" /> Change plan</Button>
+              </div>
+              <motion.form onSubmit={onSubmit} className="glass-strong grid grid-cols-1 gap-4 rounded-2xl p-5 sm:grid-cols-2 sm:p-7">
+                <div className="sm:col-span-2"><Label>Full name</Label><Input required autoComplete="name" value={form.full_name} onChange={set("full_name")} className="mt-1" /></div>
+                <div><Label>SGC ID</Label><Input required autoComplete="off" value={form.sgc_id} onChange={set("sgc_id")} className="mt-1" /></div>
+                <div><Label>Department</Label><Select value={form.department} onValueChange={(department) => setForm((current) => ({ ...current, department }))}><SelectTrigger className="mt-1"><SelectValue placeholder="Select department" /></SelectTrigger><SelectContent>{deptNames.map((department) => <SelectItem key={department} value={department}>{department}</SelectItem>)}</SelectContent></Select></div>
+                <div><Label>Mobile</Label><Input type="tel" autoComplete="tel" value={form.mobile} onChange={set("mobile")} className="mt-1" /></div>
+                <div><Label>Email</Label><Input type="email" required autoComplete="email" value={form.email} onChange={set("email")} className="mt-1" /></div>
+                <div className="sm:col-span-2"><Label>Password</Label><Input type="password" required minLength={6} autoComplete="new-password" value={form.password} onChange={set("password")} className="mt-1" /></div>
+                <Button type="submit" disabled={loading || registration.data !== true} className="sm:col-span-2 gradient-primary border-0 text-primary-foreground">
+                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit access request"}
+                </Button>
+                <p className="sm:col-span-2 text-center text-sm text-muted-foreground">Company access? <Link to="/contact" className="font-medium text-primary hover:underline">Talk to our team</Link></p>
+              </motion.form>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <p className="mt-6 text-center text-sm text-muted-foreground">Already approved? <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link></p>
+      </div>
     </div>
   );
 }
