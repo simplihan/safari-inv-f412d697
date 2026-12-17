@@ -62,7 +62,7 @@ function Landing() {
           <motion.article initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }} className="glass flex flex-col rounded-2xl border-primary/30 bg-primary/5 p-4 text-left shadow-sm sm:p-5">
             <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-semibold sm:text-base">Free Plan</h2><p className="mt-1 text-xs text-muted-foreground">3-Day Trial</p></div><span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">FREE</span></div>
             <p className="mt-3 text-2xl font-bold tracking-tight">QAR 0</p>
-            <p className="mt-1 flex-1 text-xs leading-relaxed text-muted-foreground">Try Break Pulse for 3 days. Expires at 12:00 AM Qatar time after approval.</p>
+            <p className="mt-1 flex-1 text-xs leading-relaxed text-muted-foreground">Expires after three calendar days, starting after your request is approved.</p>
             <Button asChild size="sm" className="mt-3 w-full gradient-primary border-0 text-primary-foreground"><Link to="/register"><Check className="mr-2 h-4 w-4" />Start free trial</Link></Button>
           </motion.article>
           {features.map(({ icon: Icon, title, desc }, index) => (

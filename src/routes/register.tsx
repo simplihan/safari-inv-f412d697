@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, ArrowLeft, Check, Clock3, Loader2, Mail, Users } from "lucide-react";
+import { Activity, ArrowLeft, Check, Clock3, CreditCard, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useDepartments } from "@/hooks/use-departments";
 import { toast } from "sonner";
 import { useRegistrationStatus } from "@/hooks/use-registration-status";
-import { featuresOf, qar, type Plan } from "@/lib/subscriptions";
+import { featuresOf, paymentImageUrl, qar, type Plan } from "@/lib/subscriptions";
 
 export const Route = createFileRoute("/register")({ component: Register });
 
@@ -39,7 +39,23 @@ function Register() {
   });
   const [selection, setSelection] = useState<Selection | null>(null);
   const [form, setForm] = useState({ full_name: "", sgc_id: "", email: "", mobile: "", department: "", password: "" });
+  const [transactionId, setTransactionId] = useState("");
   const [loading, setLoading] = useState(false);
+  const paidSelection = selection?.kind === "plan" && selection.plan.price_qar > 0;
+  const selectedPlan = selection?.kind === "plan" ? selection.plan : null;
+  const paymentMethodsQuery = useQuery({
+    queryKey: ["public-registration-payment-methods"],
+    enabled: !!paidSelection,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("payment_methods").select("*").eq("active", true).order("created_at");
+      if (error) throw error;
+      return Promise.all((data ?? []).filter((method) => method.account.trim()).map(async (method) => ({
+        ...method,
+        image: method.qr_path ? await paymentImageUrl("payment-qr", method.qr_path).catch(() => "") : "",
+      })));
+    },
+    staleTime: 60_000,
+  });
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
@@ -47,6 +63,8 @@ function Register() {
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selection) return toast.error("Choose a plan or the free trial first.");
+    if (paidSelection && transactionId.trim().length < 3) return toast.error("Enter your payment transaction number or reference.");
+    if (paidSelection && !paymentMethodsQuery.data?.length) return toast.error("Payment instructions are unavailable. Contact us before submitting a paid request.");
     const current = await registration.refetch();
     if (current.data !== true) return toast.error("New access requests are currently paused.");
     if (!form.department) return toast.error("Select a department.");
@@ -62,7 +80,10 @@ function Register() {
           mobile: form.mobile,
           department: form.department,
           plan_id: selection.kind === "plan" ? selection.plan.id : null,
+          selected_plan_id: selection.kind === "trial" ? "trial" : selection.plan.id,
+          payment_amount: selection.kind === "trial" ? 0 : selection.plan.price_qar,
           is_trial: selection.kind === "trial",
+          payment_transaction_id: paidSelection ? transactionId.trim() : null,
         },
       },
     });
@@ -72,13 +93,29 @@ function Register() {
     navigate({ to: "/login" });
   };
 
+  const registrationForm = (
+    <motion.form onSubmit={onSubmit} className="glass-strong grid w-full grid-cols-2 gap-2.5 rounded-2xl p-3 sm:gap-3 sm:p-4">
+      <div className="col-span-2"><Label>Full name</Label><Input required autoComplete="name" value={form.full_name} onChange={set("full_name")} className="mt-1 h-9" /></div>
+      <div><Label>SGC ID</Label><Input required autoComplete="off" value={form.sgc_id} onChange={set("sgc_id")} className="mt-1 h-9" /></div>
+      <div><Label>Department</Label><Select value={form.department} onValueChange={(department) => setForm((current) => ({ ...current, department }))}><SelectTrigger className="mt-1 h-9"><SelectValue placeholder="Select" /></SelectTrigger><SelectContent>{deptNames.map((department) => <SelectItem key={department} value={department}>{department}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>Mobile</Label><Input type="tel" autoComplete="tel" value={form.mobile} onChange={set("mobile")} className="mt-1 h-9" /></div>
+      <div><Label>Email</Label><Input type="email" required autoComplete="email" value={form.email} onChange={set("email")} className="mt-1 h-9" /></div>
+      {paidSelection && <div className="col-span-2"><Label>Payment transaction number / reference</Label><Input required minLength={3} maxLength={150} autoComplete="off" value={transactionId} onChange={(event) => setTransactionId(event.target.value)} placeholder="Enter the transaction reference" className="mt-1 h-9" /><p className="mt-1 text-xs text-muted-foreground">Enter the reference exactly as shown by your payment provider.</p></div>}
+      <div className="col-span-2"><Label>Password</Label><Input type="password" required minLength={6} autoComplete="new-password" value={form.password} onChange={set("password")} className="mt-1 h-9" /></div>
+      <Button type="submit" disabled={loading || registration.data !== true || (paidSelection && (paymentMethodsQuery.isPending || paymentMethodsQuery.isError || !paymentMethodsQuery.data?.length))} className="col-span-2 gradient-primary border-0 text-primary-foreground">
+        {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Submitting request…</> : "Submit access request"}
+      </Button>
+      <p className="col-span-2 text-center text-xs text-muted-foreground">Company access? <Link to="/contact" className="font-medium text-primary hover:underline">Talk to our team</Link></p>
+    </motion.form>
+  );
+
   return (
-    <div className="min-h-[calc(100dvh-2.5rem)] px-4 py-6 sm:px-6 sm:py-8">
+    <div className="min-h-[calc(100dvh-2.5rem)] px-3 py-3 sm:px-6 sm:py-4">
       <div className="mx-auto w-full max-w-6xl">
-        <Link to="/" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+        <Link to="/" className="mb-3 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <Activity className="h-5 w-5 text-primary" /> <span className="font-semibold text-foreground">Break Pulse</span>
         </Link>
-        <div className="mb-5 text-center">
+        <div className="mb-3 text-center">
           <Badge variant="secondary" className="rounded-full px-3">Step {selection ? "2" : "1"} of 2</Badge>
           <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Request access</h1>
           <p className="mt-1 text-sm text-muted-foreground">{selection ? "Complete your details to send your access request." : "Choose a subscription plan or start with a 3-day free trial."}</p>
@@ -120,23 +157,25 @@ function Register() {
               <p className="text-center text-sm text-muted-foreground">Need a team or company plan? <Link to="/contact" className="font-medium text-primary hover:underline">Contact us</Link></p>
             </motion.div>
           ) : (
-            <motion.div key="registration-form" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="mx-auto max-w-2xl">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+            <motion.div key="registration-form" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="mx-auto max-w-6xl">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 p-2.5">
                 <div className="flex items-center gap-2"><Badge className="rounded-full gradient-primary border-0 text-primary-foreground">Selected</Badge><span className="text-sm font-medium">{selection.kind === "trial" ? "3-Day Free Trial" : `${selection.plan.name} ? ${qar(selection.plan.price_qar)}`}</span></div>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setSelection(null)}><ArrowLeft className="mr-1 h-4 w-4" /> Change plan</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => { setSelection(null); setTransactionId(""); }}><ArrowLeft className="mr-1 h-4 w-4" /> Change plan</Button>
               </div>
-              <motion.form onSubmit={onSubmit} className="glass-strong grid grid-cols-1 gap-4 rounded-2xl p-5 sm:grid-cols-2 sm:p-7">
-                <div className="sm:col-span-2"><Label>Full name</Label><Input required autoComplete="name" value={form.full_name} onChange={set("full_name")} className="mt-1" /></div>
-                <div><Label>SGC ID</Label><Input required autoComplete="off" value={form.sgc_id} onChange={set("sgc_id")} className="mt-1" /></div>
-                <div><Label>Department</Label><Select value={form.department} onValueChange={(department) => setForm((current) => ({ ...current, department }))}><SelectTrigger className="mt-1"><SelectValue placeholder="Select department" /></SelectTrigger><SelectContent>{deptNames.map((department) => <SelectItem key={department} value={department}>{department}</SelectItem>)}</SelectContent></Select></div>
-                <div><Label>Mobile</Label><Input type="tel" autoComplete="tel" value={form.mobile} onChange={set("mobile")} className="mt-1" /></div>
-                <div><Label>Email</Label><Input type="email" required autoComplete="email" value={form.email} onChange={set("email")} className="mt-1" /></div>
-                <div className="sm:col-span-2"><Label>Password</Label><Input type="password" required minLength={6} autoComplete="new-password" value={form.password} onChange={set("password")} className="mt-1" /></div>
-                <Button type="submit" disabled={loading || registration.data !== true} className="sm:col-span-2 gradient-primary border-0 text-primary-foreground">
-                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit access request"}
-                </Button>
-                <p className="sm:col-span-2 text-center text-sm text-muted-foreground">Company access? <Link to="/contact" className="font-medium text-primary hover:underline">Talk to our team</Link></p>
-              </motion.form>
+              {paidSelection ? <div className="grid items-start gap-3 lg:grid-cols-2">
+                <Card className="glass border-primary/20"><CardContent className="space-y-3 p-3 sm:p-4">
+                  <div className="flex items-center justify-between gap-2"><h2 className="font-semibold">Payment details</h2><CreditCard className="h-4 w-4 text-primary" /></div>
+                  <div className="rounded-lg border border-border bg-background/40 p-2.5"><p className="text-sm font-medium">{selectedPlan?.name}</p><p className="text-xl font-bold">{qar(selectedPlan?.price_qar ?? 0)}</p></div>
+                  {paymentMethodsQuery.isPending && <p className="text-sm text-muted-foreground">Loading configured payment instructions…</p>}
+                  {paymentMethodsQuery.isError && <p className="text-sm text-destructive">Unable to load payment instructions. Contact us before paying.</p>}
+                  {paymentMethodsQuery.data?.length ? <div className="max-h-48 space-y-2 overflow-y-auto">{paymentMethodsQuery.data.map((method) => <div key={method.id} className="flex items-center gap-3 rounded-lg border border-border bg-background/40 p-2">
+                    {method.image && <img src={method.image} alt={`${method.name} payment QR`} className="h-16 w-16 shrink-0 rounded-md bg-qr-surface object-contain p-1" />}
+                    <div className="min-w-0 text-sm"><p className="font-semibold">{method.name}</p>{method.payee_name && <p className="text-xs text-muted-foreground">Payee: {method.payee_name}</p>}<p className="break-all font-medium">{method.account}</p>{method.note && <p className="text-xs text-muted-foreground">{method.note}</p>}</div>
+                  </div>)}</div> : !paymentMethodsQuery.isPending && !paymentMethodsQuery.isError && <p className="text-sm text-destructive">No active payment methods are configured. Contact us before submitting.</p>}
+                  <p className="text-xs text-muted-foreground">Pay the exact plan amount, then enter your transaction reference.</p>
+                </CardContent></Card>
+                {registrationForm}
+              </div> : registrationForm}
             </motion.div>
           )}
         </AnimatePresence>

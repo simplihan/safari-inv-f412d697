@@ -42,9 +42,9 @@ function CorporateContact() {
   };
 
   return (
-    <div className="min-h-[calc(100dvh-2.5rem)] px-4 py-8 sm:px-6">
-      <div className="mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
-        <section className="space-y-5 py-2">
+    <div className="min-h-[calc(100dvh-2.5rem)] px-3 py-3 sm:px-6 sm:py-4">
+      <div className="mx-auto grid w-full max-w-5xl gap-4 lg:min-h-[calc(100dvh-5rem)] lg:grid-cols-[0.85fr_1.15fr] lg:items-center">
+        <section className="space-y-3 py-1 sm:space-y-4 lg:py-2">
           <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><Building2 className="h-5 w-5 text-primary" /><span className="font-semibold text-foreground">Break Pulse</span></Link>
           <div><BadgeLine /><h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Corporate plans for teams</h1><p className="mt-3 leading-relaxed text-muted-foreground">Tell us about your company and team. We?ll help you choose the right setup for staff activity tracking, approvals, and reporting.</p></div>
           <div className="space-y-3 text-sm text-muted-foreground">
@@ -54,17 +54,17 @@ function CorporateContact() {
           <p className="text-sm text-muted-foreground">Already have an account? <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link></p>
         </section>
         <Card className="glass-strong rounded-2xl">
-          <CardContent className="p-5 sm:p-7">
+          <CardContent className="p-4 sm:p-5">
             <h2 className="text-xl font-semibold tracking-tight">Contact our team</h2>
             <p className="mt-1 text-sm text-muted-foreground">All fields are required. Your inquiry is saved for follow-up.</p>
-            <form onSubmit={onSubmit} className="mt-5 space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={onSubmit} className="mt-3 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div><Label htmlFor="company-name">Company name</Label><Input id="company-name" required maxLength={200} autoComplete="organization" value={form.company_name} onChange={set("company_name")} className="mt-1" /></div>
                 <div><Label htmlFor="contact-name">Contact person</Label><Input id="contact-name" required maxLength={200} autoComplete="name" value={form.contact_name} onChange={set("contact_name")} className="mt-1" /></div>
                 <div><Label htmlFor="contact-email">Email address</Label><Input id="contact-email" type="email" required maxLength={254} autoComplete="email" value={form.email} onChange={set("email")} className="mt-1" /></div>
                 <div><Label htmlFor="contact-whatsapp">WhatsApp number</Label><Input id="contact-whatsapp" type="tel" required pattern="\+[1-9][0-9]{7,14}" title="Use international format, such as +97412345678" placeholder="+97412345678" value={form.whatsapp} onChange={set("whatsapp")} className="mt-1" /><span className="mt-1 block text-xs text-muted-foreground">Include country code, for example +974.</span></div>
-                <div className="sm:col-span-2"><Label htmlFor="expected-users">Team size / expected users</Label><Input id="expected-users" required maxLength={100} placeholder="e.g. 25 or 25?50" value={form.expected_users} onChange={set("expected_users")} className="mt-1" /></div>
-                <div className="sm:col-span-2"><Label htmlFor="requirements">Message / requirements</Label><Textarea id="requirements" required minLength={1} maxLength={5000} rows={5} placeholder="Tell us about your team, preferred plan, or questions." value={form.message} onChange={set("message")} className="mt-1" /></div>
+                <div className="col-span-2"><Label htmlFor="expected-users">Team size / expected users</Label><Input id="expected-users" required maxLength={100} placeholder="e.g. 25 or 25–50" value={form.expected_users} onChange={set("expected_users")} className="mt-1 h-9" /></div>
+                <div className="col-span-2"><Label htmlFor="requirements">Message / requirements</Label><Textarea id="requirements" required minLength={1} maxLength={5000} rows={3} placeholder="Tell us about your team, preferred plan, or questions." value={form.message} onChange={set("message")} className="mt-1 min-h-20" /></div>
               </div>
               <Button type="submit" disabled={busy} className="w-full gradient-primary border-0 text-primary-foreground">{busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Sending inquiry?</> : "Send corporate inquiry"}</Button>
             </form>

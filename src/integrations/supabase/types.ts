@@ -14,6 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_request_payment_history: {
+        Row: {
+          created_at: string
+          duration_days: number | null
+          id: string
+          is_trial: boolean
+          payment_amount: number
+          payment_transaction_id: string | null
+          plan_name: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          selected_plan_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          duration_days?: number | null
+          id?: string
+          is_trial?: boolean
+          payment_amount?: number
+          payment_transaction_id?: string | null
+          plan_name: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          selected_plan_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          duration_days?: number | null
+          id?: string
+          is_trial?: boolean
+          payment_amount?: number
+          payment_transaction_id?: string | null
+          plan_name?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          selected_plan_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       audit_logs: {
         Row: {
           action: string
@@ -669,13 +714,19 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          is_trial: boolean
           is_online: boolean
           last_seen_at: string | null
           mobile: string | null
           notif_enabled: boolean
+          payment_amount: number
+          payment_transaction_id: string | null
           profile_image: string | null
           requested_is_trial: boolean
           requested_plan_id: string | null
+          selected_plan_duration_days: number | null
+          selected_plan_id: string | null
+          selected_plan_name: string | null
           sgc_id: string | null
           status: Database["public"]["Enums"]["user_status"]
           updated_at: string
@@ -688,13 +739,19 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          is_trial?: boolean
           is_online?: boolean
           last_seen_at?: string | null
           mobile?: string | null
           notif_enabled?: boolean
+          payment_amount?: number
+          payment_transaction_id?: string | null
           profile_image?: string | null
           requested_is_trial?: boolean
           requested_plan_id?: string | null
+          selected_plan_duration_days?: number | null
+          selected_plan_id?: string | null
+          selected_plan_name?: string | null
           sgc_id?: string | null
           status?: Database["public"]["Enums"]["user_status"]
           updated_at?: string
@@ -706,13 +763,19 @@ export type Database = {
           email?: string
           full_name?: string
           id?: string
+          is_trial?: boolean
           is_online?: boolean
           last_seen_at?: string | null
           mobile?: string | null
           notif_enabled?: boolean
+          payment_amount?: number
+          payment_transaction_id?: string | null
           profile_image?: string | null
           requested_is_trial?: boolean
           requested_plan_id?: string | null
+          selected_plan_duration_days?: number | null
+          selected_plan_id?: string | null
+          selected_plan_name?: string | null
           sgc_id?: string | null
           status?: Database["public"]["Enums"]["user_status"]
           updated_at?: string
@@ -1159,6 +1222,10 @@ export type Database = {
       admin_edit_user_plan_and_date: {
         Args: { _user_id: string; _plan_id: string; _plan_name: string; _expires_at: string | null }
         Returns: Database["public"]["Tables"]["user_subscriptions"]["Row"]
+      }
+      admin_review_access_request: {
+        Args: { _user_id: string; _decision: string }
+        Returns: Database["public"]["Tables"]["profiles"]["Row"]
       }
       touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
