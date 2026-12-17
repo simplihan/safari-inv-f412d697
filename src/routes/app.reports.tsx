@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Download, FileDown } from "lucide-react";
 import { fmtDuration, fmtDateTime } from "@/lib/format";
+import { adminUpdateBreakLog } from "@/lib/activities.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useScopedDepartments } from "@/hooks/use-scoped-departments";
 import {
   ResponsiveContainer,
@@ -32,7 +37,7 @@ export const Route = createFileRoute("/app/reports")({ component: Reports });
 const COLORS = ["#6366f1", "#8b5cf6", "#06b6d4", "#10b981", "#f59e0b", "#ef4444"];
 
 function Reports() {
-  const { canManage, hasPermission, hasEditPermission } = useAuth();
+  const { canManage, hasPermission, hasEditPermission, isAdmin } = useAuth();
   const allowed = canManage || hasPermission("view_reports");
   // Global grant (or admin) => all departments; department grant => own department(s) only.
   const { depts: allowedDepts } = useScopedDepartments("view_reports");
@@ -45,6 +50,64 @@ function Reports() {
   const [profiles, setProfiles] = useState<Record<string, any>>({});
   const [deviceByUser, setDeviceByUser] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState("");
+  const updateBreakLog = useServerFn(adminUpdateBreakLog);
+  const [editTarget, setEditTarget] = useState<any | null>(null);
+  const [editOut, setEditOut] = useState("");
+  const [editIn, setEditIn] = useState("");
+  const [editReason, setEditReason] = useState("Break");
+  const [editRemarks, setEditRemarks] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [clock, setClock] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const toLocalInput = (iso: string) => {
+    const date = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
+  const openEdit = (row: any) => {
+    setEditTarget(row);
+    setEditOut(toLocalInput(row.out_time));
+    setEditIn(row.in_time ? toLocalInput(row.in_time) : "");
+    setEditReason(row.reason);
+    setEditRemarks(row.remarks ?? "");
+  };
+
+  const outMs = editOut ? new Date(editOut).getTime() : NaN;
+  const inMs = editIn ? new Date(editIn).getTime() : clock;
+  const validEditTimes = Number.isFinite(outMs) && Number.isFinite(inMs) && inMs >= outMs;
+  const previewMinutes = validEditTimes ? Math.max(0, Math.round((inMs - outMs) / 60_000)) : null;
+
+  const saveEdit = async () => {
+    if (!editTarget || !validEditTimes) return;
+    setSavingEdit(true);
+    try {
+      await updateBreakLog({
+        data: {
+          break_id: editTarget.id,
+          out_time: new Date(editOut).toISOString(),
+          in_time: editIn ? new Date(editIn).toISOString() : null,
+          reason: editReason as "Break" | "Lunch" | "Prayer" | "Shopping" | "Meeting" | "Other",
+          remarks: editRemarks.trim() || null,
+        },
+      });
+      toast.success("Break log updated");
+      setEditTarget(null);
+      const fromIso = new Date(from).toISOString();
+      const toIso = new Date(new Date(to).getTime() + 86400_000).toISOString();
+      const { data } = await supabase.from("break_logs").select("*").gte("out_time", fromIso).lt("out_time", toIso).order("out_time", { ascending: false });
+      setRows(data ?? []);
+    } catch (error: any) {
+      toast.error(error?.message ?? "Could not update break log");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   useEffect(() => {
     if (!allowed) return;
@@ -274,6 +337,7 @@ function Reports() {
                 <th>In</th>
                 <th>Duration</th>
                 <th>Device</th>
+                {isAdmin && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -285,11 +349,18 @@ function Reports() {
                   <td className="text-xs">{fmtDateTime(r.in_time)}</td>
                   <td>{r.duration_minutes != null ? fmtDuration(r.duration_minutes) : "—"}</td>
                   <td>{deviceByUser[r.user_id] ?? "—"}</td>
+                  {isAdmin && (
+                    <td>
+                      <Button type="button" variant="outline" size="sm" onClick={() => openEdit(r)}>
+                        <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                      </Button>
+                    </td>
+                  )}
                 </tr>
               ))}
               {filteredRows.length === 0 && scopedRows.length > 0 && (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-sm text-muted-foreground">
+                  <td colSpan={isAdmin ? 7 : 6} className="py-6 text-center text-sm text-muted-foreground">
                     No sessions match your search.
                   </td>
                 </tr>
@@ -298,6 +369,31 @@ function Reports() {
           </table>
         </CardContent>
       </Card>
+      <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+        <DialogContent className="glass-strong">
+          <DialogHeader><DialogTitle>Edit break log</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="edit-break-reason">Reason</Label>
+              <select id="edit-break-reason" value={editReason} onChange={(event) => setEditReason(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                {["Break", "Lunch", "Prayer", "Shopping", "Meeting", "Other"].map((reason) => <option key={reason} value={reason}>{reason === "Break" ? "Tea Break" : reason}</option>)}
+              </select>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><Label htmlFor="edit-break-out">Out time</Label><Input id="edit-break-out" type="datetime-local" value={editOut} onChange={(event) => setEditOut(event.target.value)} className="mt-1" /></div>
+              <div><Label htmlFor="edit-break-in">In time (blank means still out)</Label><Input id="edit-break-in" type="datetime-local" value={editIn} onChange={(event) => setEditIn(event.target.value)} className="mt-1" /></div>
+            </div>
+            <div><Label htmlFor="edit-break-remarks">Remarks</Label><Textarea id="edit-break-remarks" value={editRemarks} onChange={(event) => setEditRemarks(event.target.value)} maxLength={500} rows={3} className="mt-1" /></div>
+            <div className="rounded-md bg-muted/50 px-3 py-2 text-sm">
+              Duration preview: {previewMinutes === null ? <span className="text-destructive">In time must be at or after out time.</span> : <span className="font-medium">{fmtDuration(previewMinutes)}{!editIn && " (ongoing)"}</span>}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
+              <Button type="button" onClick={saveEdit} disabled={savingEdit || !validEditTimes}>{savingEdit ? "Saving?" : "Save changes"}</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

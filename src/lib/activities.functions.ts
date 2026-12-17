@@ -161,6 +161,36 @@ export const adminUpdateActivity = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminUpdateBreakLog = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        break_id: z.string().uuid(),
+        out_time: z.string().datetime(),
+        in_time: z.string().datetime().nullable(),
+        reason: z.enum(["Break", "Lunch", "Prayer", "Shopping", "Meeting", "Other"]),
+        remarks: z.string().max(500).nullable(),
+      })
+      .refine(
+        ({ out_time, in_time }) => in_time === null || new Date(in_time) >= new Date(out_time),
+        { message: "In time must be at or after out time.", path: ["in_time"] },
+      )
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    const { data: updated, error } = await (context.supabase.rpc as any)("admin_update_break_log", {
+      _break_id: data.break_id,
+      _out_time: data.out_time,
+      _in_time: data.in_time,
+      _reason: data.reason,
+      _remarks: data.remarks,
+    });
+    if (error) throw new Error(error.message);
+    return updated;
+  });
+
 export const adminDeleteActivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ activity_id: z.string().uuid() }).parse(d))
