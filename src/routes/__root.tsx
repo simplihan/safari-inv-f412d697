@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Outlet, Link, createRootRouteWithContext, useRouter, HeadContent, Scripts, type ErrorComponentProps } from "@tanstack/react-router";
+import { Outlet, Link, createRootRouteWithContext, useRouter, useRouterState, HeadContent, Scripts, type ErrorComponentProps } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
 import { AuthProvider } from "@/hooks/use-auth";
@@ -124,6 +124,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const hasAppSidebar = pathname.startsWith("/app") || pathname === "/subscriptions" || pathname === "/payments-admin";
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -134,9 +136,9 @@ function RootComponent() {
               <div className="flex-1">
                 <Outlet />
               </div>
-              <footer className="flex min-h-10 shrink-0 flex-wrap items-center justify-center gap-x-2 border-t border-border bg-background/40 px-4 py-2 text-center text-xs text-muted-foreground">
+              {!hasAppSidebar && <footer className="flex min-h-10 shrink-0 flex-wrap items-center justify-center gap-x-2 border-t border-border bg-background/40 px-4 py-2 text-center text-xs text-muted-foreground">
                 <span>Copyright © 2026 by Hsn</span><span aria-hidden="true">·</span><span>v1.0.0</span><span aria-hidden="true">·</span><Link to="/contact" className="font-medium text-primary hover:underline">Corporate inquiries</Link>
-              </footer>
+              </footer>}
             </div>
             <Toaster richColors position="top-right" />
           </DeviceGate>

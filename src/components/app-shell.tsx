@@ -168,7 +168,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <span className="font-semibold tracking-tight">Pulse Safari</span>
       </Link>
-      <nav aria-label="Main navigation" className="mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain scrollbar-none">
+      <nav aria-label="Main navigation" className="mt-1 min-h-0 flex-1 space-y-0 overflow-y-auto overscroll-contain scrollbar-none">
         {items.map((item) => {
           const active = path === item.to;
           return (
@@ -177,7 +177,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               to={item.to}
               onClick={() => setOpen(false)}
               className={cn(
-                "flex min-h-8 items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm font-medium transition-all",
+                "flex min-h-7 items-center gap-2 rounded-xl px-3 py-1 text-[13px] font-medium transition-all",
                 active
                   ? "gradient-primary text-primary-foreground shadow-md"
                   : "text-muted-foreground hover:text-foreground hover:bg-accent/40"
@@ -194,12 +194,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
+      <footer className="mt-1 shrink-0 border-t border-border px-2 pt-2 text-center text-[10px] leading-tight text-muted-foreground">
+        Copyright © 2026 by Hsn|v1.0.0
+      </footer>
     </aside>
   );
 
   return (
     <NotificationsProvider>
-    <div className="flex min-h-[calc(100dvh-2.5rem)] w-full flex-1">
+    <div className="flex min-h-dvh w-full flex-1">
       <BirthdayPrompt />
       <div className="hidden md:block">{Sidebar}</div>
       <AnimatePresence>

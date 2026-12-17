@@ -972,6 +972,12 @@ export type Database = {
           },
         ]
       }
+      user_subscription_plan_snapshots: {
+        Row: { captured_at: string; plan_features: Json; plan_id: string; plan_name: string; user_id: string }
+        Insert: { captured_at?: string; plan_features?: Json; plan_id: string; plan_name: string; user_id: string }
+        Update: { captured_at?: string; plan_features?: Json; plan_id?: string; plan_name?: string; user_id?: string }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -1145,6 +1151,10 @@ export type Database = {
       set_unlimited_subscription: {
         Args: { _enabled: boolean; _user_id: string }
         Returns: undefined
+      }
+      admin_manage_user_subscription: {
+        Args: { _user_id: string; _action: string; _extend_days?: number | null; _new_expires_at?: string | null; _plan_id?: string | null; _force_revoke?: boolean }
+        Returns: Database["public"]["Tables"]["user_subscriptions"]["Row"]
       }
       touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
     }

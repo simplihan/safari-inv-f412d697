@@ -64,21 +64,22 @@ export async function paymentImageUrl(bucket: "payment-proofs" | "payment-qr", p
 export const subscriptionOptions = (userId: string) => queryOptions({
   queryKey: ["subscriptions", "overview", userId],
   queryFn: async () => {
-    const [plans, settings, requests, subscription, methods, trial] = await Promise.all([
+    const [plans, settings, requests, subscription, methods, trial, planSnapshot] = await Promise.all([
       supabase.from("subscription_plans").select("*").order("duration_days"),
       supabase.from("payment_settings").select("*").single(),
       supabase.from("payment_requests").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
       supabase.from("user_subscriptions").select("*").eq("user_id", userId).maybeSingle(),
       supabase.from("payment_methods").select("*").eq("active", true).order("created_at"),
       supabase.from("subscription_trials").select("*").eq("user_id", userId).maybeSingle(),
+      supabase.from("user_subscription_plan_snapshots").select("*").eq("user_id", userId).maybeSingle(),
     ]);
-    for (const result of [plans, settings, requests, subscription, methods, trial]) if (result.error) throw new Error("Unable to load subscription information.");
+    for (const result of [plans, settings, requests, subscription, methods, trial, planSnapshot]) if (result.error) throw new Error("Unable to load subscription information.");
     const config = settings.data;
     const [ooredooImage, upiImage] = config ? await Promise.all([
       paymentImageUrl("payment-qr", config.ooredoo_qr_url), paymentImageUrl("payment-qr", config.upi_qr_url),
     ]) : ["", ""];
     const paymentMethods = await Promise.all((methods.data ?? []).map(async (method) => ({ ...method, image: await paymentImageUrl("payment-qr", method.qr_path) })));
-    return { plans: plans.data ?? [], settings: config, requests: requests.data ?? [], subscription: subscription.data, ooredooImage, upiImage, paymentMethods, trial: trial.data };
+    return { plans: plans.data ?? [], settings: config, requests: requests.data ?? [], subscription: subscription.data, ooredooImage, upiImage, paymentMethods, trial: trial.data, planSnapshot: planSnapshot.data };
   }, staleTime: 5000, refetchInterval: 15000, refetchOnWindowFocus: true,
 });
 

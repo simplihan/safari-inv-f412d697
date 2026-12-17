@@ -45,16 +45,18 @@ function Staff() {
     queryKey: ["staff-current-plans", user?.id],
     enabled: !!user && isAdmin,
     queryFn: async () => {
-      const [subscriptions, trials, plans] = await Promise.all([
+      const [subscriptions, trials, plans, snapshots] = await Promise.all([
         supabase.from("user_subscriptions").select("user_id, plan_id, status, expires_at"),
         supabase.from("subscription_trials").select("user_id, expires_at"),
         supabase.from("subscription_plans").select("id, name"),
+        supabase.from("user_subscription_plan_snapshots").select("user_id, plan_id, plan_name, plan_features"),
       ]);
-      if (subscriptions.error || trials.error || plans.error) throw new Error("Unable to load current plans.");
+      if (subscriptions.error || trials.error || plans.error || snapshots.error) throw new Error("Unable to load current plans.");
       return {
         subscriptions: new Map((subscriptions.data ?? []).map((row) => [row.user_id, row])),
         trials: new Map((trials.data ?? []).map((row) => [row.user_id, row])),
         plans: plans.data ?? [],
+        snapshots: new Map((snapshots.data ?? []).map((row) => [row.user_id, row])),
       };
     },
     refetchInterval: 15000,
@@ -145,7 +147,12 @@ function Staff() {
       <RegistrationSwitch />
       <div className="grid gap-3">
         {filtered.map((r) => {
-          const currentPlan = staffPlanStatus(planQuery.data?.subscriptions.get(r.id) ?? null, planQuery.data?.trials.get(r.id) ?? null, planQuery.data?.plans ?? []);
+          const currentSubscription = planQuery.data?.subscriptions.get(r.id) ?? null;
+          const currentPlan = staffPlanStatus(currentSubscription, planQuery.data?.trials.get(r.id) ?? null, planQuery.data?.plans ?? []);
+          const savedPlan = planQuery.data?.snapshots.get(r.id);
+          const preservedPlanName = savedPlan && savedPlan.plan_id === currentSubscription?.plan_id && currentSubscription.status === "active" && currentSubscription.expires_at && Date.parse(currentSubscription.expires_at) > Date.now()
+            ? savedPlan.plan_name
+            : currentPlan.name;
           return (
           <Card key={r.id} className="glass">
             <CardContent className="p-4 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
@@ -177,7 +184,7 @@ function Staff() {
                     : planQuery.isError ? <Button size="sm" variant="outline" onClick={() => planQuery.refetch()}>Retry plans</Button>
                     : <>
                       <Badge variant="outline" className={currentPlan.kind === "trial" ? "border-warning/40 text-foreground" : currentPlan.kind === "paid" || currentPlan.kind === "unlimited" ? "border-success/40 text-success" : "text-muted-foreground"}>
-                        {currentPlan.kind === "unlimited" && <InfinityIcon className="h-3 w-3 mr-1" />}{currentPlan.name}
+                        {currentPlan.kind === "unlimited" && <InfinityIcon className="h-3 w-3 mr-1" />}{preservedPlanName}
                       </Badge>
                       {currentPlan.expiresAt && <span className="text-xs text-muted-foreground">Valid until {new Date(currentPlan.expiresAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>}
                     </>}
