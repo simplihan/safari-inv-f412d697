@@ -16,7 +16,7 @@ interface Props {
 }
 
 const MonthlyReport = ({
-  siteName = 'Pulse Safari',
+  siteName = 'Break Pulse',
   department = 'your department',
   monthLabel = 'last month',
   subject,
@@ -68,7 +68,7 @@ export const template = {
     data.subject || `${data.department ?? 'Department'} — ${data.monthLabel ?? 'monthly'} activity report`,
   displayName: 'Monthly department report',
   previewData: {
-    siteName: 'Pulse Safari',
+    siteName: 'Break Pulse',
     department: 'Operations',
     monthLabel: 'May 2026',
     totalSessions: 42,

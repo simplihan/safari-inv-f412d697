@@ -22,10 +22,10 @@ import {
 
 export const Route = createFileRoute("/_authenticated/payments-admin")({
   head: () => ({ meta: [
-    { title: "Subscriptions & Payments — Pulse Safari" },
-    { name: "description", content: "Manage Safari subscription plans, coupons, payment accounts and payment verification." },
-    { property: "og:title", content: "Subscriptions & Payments — Pulse Safari" },
-    { property: "og:description", content: "Manage Safari plans, coupons and manual payments in QAR." },
+    { title: "Subscriptions & Payments — Break Pulse" },
+    { name: "description", content: "Manage Break Pulse subscription plans, coupons, payment accounts and payment verification." },
+    { property: "og:title", content: "Subscriptions & Payments — Break Pulse" },
+    { property: "og:description", content: "Manage Break Pulse plans, coupons and manual payments in QAR." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
     { name: "robots", content: "noindex" },
   ] }),

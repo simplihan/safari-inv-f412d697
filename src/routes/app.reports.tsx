@@ -204,7 +204,7 @@ function Reports() {
 
   const exportPDF = () => {
     const doc = new jsPDF();
-    doc.text(`Pulse Safari Report  ${from} -> ${to}`, 14, 16);
+    doc.text(`Break Pulse Report  ${from} -> ${to}`, 14, 16);
     autoTable(doc, {
       startY: 22,
       head: [["Name", "Department", "Reason", "Out", "In", "Min", "Device"]],
@@ -241,7 +241,7 @@ function Reports() {
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(data);
     XLSX.utils.book_append_sheet(wb, ws, "Activities");
-    XLSX.writeFile(wb, `pulse-safari-${from}-to-${to}.xlsx`);
+    XLSX.writeFile(wb, `break-pulse-${from}-to-${to}.xlsx`);
   };
 
   return (

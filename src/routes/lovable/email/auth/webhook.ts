@@ -9,7 +9,7 @@ import { EmailChangeEmail } from '@/lib/email-templates/email-change'
 import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
 
 // Configuration
-const SITE_NAME = "Pulse Pro Safari"
+const SITE_NAME = "Break Pulse"
 const SENDER_DOMAIN = "notify.simplihan.com"
 const ROOT_DOMAIN = "simplihan.com"
 const FROM_DOMAIN = "notify.simplihan.com"

@@ -27,12 +27,12 @@ export const Route = createFileRoute("/app/festivals")({
   component: FestivalsPage,
   head: () => ({
     meta: [
-      { title: "Festivals — Safari Staff Portal" },
+      { title: "Festivals — Break Pulse Staff Portal" },
       {
         name: "description",
         content: "Manage the festival and holiday celebrations that greet your team on the dashboard.",
       },
-      { property: "og:title", content: "Festivals — Safari Staff Portal" },
+      { property: "og:title", content: "Festivals — Break Pulse Staff Portal" },
       {
         property: "og:description",
         content: "Add, edit, or remove festival celebrations shown to staff.",

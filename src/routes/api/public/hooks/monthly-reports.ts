@@ -94,7 +94,7 @@ export const Route = createFileRoute("/api/public/hooks/monthly-reports")({
             : (adminProfiles ?? []).filter((p: any) => !p.department || p.department === d.name);
 
           const templateData = {
-            siteName: "Pulse Safari",
+            siteName: "Break Pulse",
             department: d.name,
             monthLabel,
             subject: d.monthly_report_subject || undefined,

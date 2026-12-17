@@ -12,8 +12,8 @@ import { submitCorporateInquiry } from "@/lib/corporate-inquiries.functions";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({ meta: [
-    { title: "Corporate plans & contact | Pulse Safari" },
-    { name: "description", content: "Talk with Pulse Safari about company plans and workforce activity tracking." },
+    { title: "Corporate plans & contact | Break Pulse" },
+    { name: "description", content: "Talk with Break Pulse about company plans and workforce activity tracking." },
   ] }),
   component: CorporateContact,
 });
@@ -45,7 +45,7 @@ function CorporateContact() {
     <div className="min-h-[calc(100dvh-2.5rem)] px-4 py-8 sm:px-6">
       <div className="mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
         <section className="space-y-5 py-2">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><Building2 className="h-5 w-5 text-primary" /><span className="font-semibold text-foreground">Pulse Safari</span></Link>
+          <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><Building2 className="h-5 w-5 text-primary" /><span className="font-semibold text-foreground">Break Pulse</span></Link>
           <div><BadgeLine /><h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Corporate plans for teams</h1><p className="mt-3 leading-relaxed text-muted-foreground">Tell us about your company and team. We?ll help you choose the right setup for staff activity tracking, approvals, and reporting.</p></div>
           <div className="space-y-3 text-sm text-muted-foreground">
             <p className="flex items-center gap-2"><Mail className="h-4 w-4 text-primary" /><a href="mailto:harendra@simplihan.com" className="hover:text-primary">harendra@simplihan.com</a></p>

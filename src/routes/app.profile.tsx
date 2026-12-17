@@ -17,10 +17,10 @@ import { deleteOwnAccount } from "@/lib/users.functions";
 
 export const Route = createFileRoute("/app/profile")({
   head: () => ({ meta: [
-    { title: "Account & Settings — Pulse Safari" },
-    { name: "description", content: "Manage your Pulse Safari profile, notifications, password and account." },
-    { property: "og:title", content: "Account & Settings — Pulse Safari" },
-    { property: "og:description", content: "Manage your Pulse Safari profile and account settings." },
+    { title: "Account & Settings — Break Pulse" },
+    { name: "description", content: "Manage your Break Pulse profile, notifications, password and account." },
+    { property: "og:title", content: "Account & Settings — Break Pulse" },
+    { property: "og:description", content: "Manage your Break Pulse profile and account settings." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

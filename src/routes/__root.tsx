@@ -67,17 +67,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "google-site-verification", content: "VHO3G5ISJlHjx4lNKpErxyJQBUhHMAqj_f6-roCmXPw" },
-      { title: "Pulse Safari — Break & Activity Tracking" },
+      { title: "Break Pulse — Break & Activity Tracking" },
       {
         name: "description",
         content: "Real-time workforce break and external activity monitoring for modern Department.",
       },
-      { property: "og:title", content: "Pulse Safari - Break & Activity Tracking" },
+      { property: "og:title", content: "Break Pulse - Break & Activity Tracking" },
       { property: "og:description", content: "Realtime break and outside-activity tracking for modern teams." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
-      { name: "twitter:title", content: "Pulse Safari — Break & Activity Tracking" },
+      { name: "twitter:title", content: "Break Pulse — Break & Activity Tracking" },
       { name: "twitter:description", content: "Realtime break and outside-activity tracking for modern teams." },
       {
         property: "og:image",

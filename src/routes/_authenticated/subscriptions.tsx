@@ -8,9 +8,9 @@ import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/subscriptions")({
   head: () => ({ meta: [
-    { title: "Subscriptions — Pulse Safari" },
+    { title: "Subscriptions — Break Pulse" },
     { name: "description", content: "Choose a QAR subscription plan and track your manual payment verification." },
-    { property: "og:title", content: "Subscriptions — Pulse Safari" },
+    { property: "og:title", content: "Subscriptions — Break Pulse" },
     { property: "og:description", content: "Monthly and yearly QAR plans with Ooredoo Money and UPI payment options." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }), component: Subscriptions,

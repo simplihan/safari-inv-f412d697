@@ -1,15 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { ArrowRight, Activity, Building2, Clock, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, Activity, Building2, Check, Clock, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({ meta: [
-    { title: "Pulse Safari | Staff Activity Tracking" },
-    { name: "description", content: "Pulse Safari brings staff breaks, activity monitoring and team approvals together." },
-    { property: "og:title", content: "Pulse Safari | Staff Activity Tracking" },
-    { property: "og:description", content: "Pulse Safari brings staff breaks, activity monitoring and team approvals together." },
+    { title: "Break Pulse | Staff Activity Tracking" },
+    { name: "description", content: "Break Pulse brings staff breaks, activity monitoring and team approvals together." },
+    { property: "og:title", content: "Break Pulse | Staff Activity Tracking" },
+    { property: "og:description", content: "Break Pulse brings staff breaks, activity monitoring and team approvals together." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
@@ -25,9 +25,9 @@ function Landing() {
   return (
     <div className="flex min-h-[calc(100dvh-2.5rem)] flex-col overflow-x-hidden">
       <header className="container mx-auto flex w-full items-center justify-between px-4 py-3 sm:px-6 sm:py-4">
-        <Link to="/" className="flex items-center gap-2" aria-label="Pulse Safari home">
+        <Link to="/" className="flex items-center gap-2" aria-label="Break Pulse home">
           <div className="grid h-9 w-9 place-items-center rounded-xl gradient-primary shadow-sm"><Activity className="h-5 w-5 text-primary-foreground" /></div>
-          <span className="text-base font-semibold tracking-tight sm:text-lg">Pulse Safari</span>
+          <span className="text-base font-semibold tracking-tight sm:text-lg">Break Pulse</span>
         </Link>
         <nav aria-label="Public navigation" className="flex items-center gap-1 sm:gap-2">
           <Button asChild variant="ghost" size="sm"><Link to="/contact">Contact us</Link></Button>
@@ -58,7 +58,13 @@ function Landing() {
           </motion.div>
         </section>
 
-        <section aria-label="Platform features" className="mt-7 grid gap-3 sm:mt-9 sm:grid-cols-3 sm:gap-4">
+        <section aria-label="Free plan and platform features" className="mt-7 grid gap-3 sm:mt-9 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+          <motion.article initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }} className="glass flex flex-col rounded-2xl border-primary/30 bg-primary/5 p-4 text-left shadow-sm sm:p-5">
+            <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-semibold sm:text-base">Free Plan</h2><p className="mt-1 text-xs text-muted-foreground">3-Day Trial</p></div><span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">FREE</span></div>
+            <p className="mt-3 text-2xl font-bold tracking-tight">QAR 0</p>
+            <p className="mt-1 flex-1 text-xs leading-relaxed text-muted-foreground">Try Break Pulse for 3 days. Expires at 12:00 AM Qatar time after approval.</p>
+            <Button asChild size="sm" className="mt-3 w-full gradient-primary border-0 text-primary-foreground"><Link to="/register"><Check className="mr-2 h-4 w-4" />Start free trial</Link></Button>
+          </motion.article>
           {features.map(({ icon: Icon, title, desc }, index) => (
             <motion.article key={title} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 * index + 0.12 }} className="glass flex items-start gap-4 rounded-2xl p-4 text-left sm:p-5">
               <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl gradient-primary shadow-sm ring-1 ring-primary/20"><Icon className="h-5 w-5 text-primary-foreground" /></div>

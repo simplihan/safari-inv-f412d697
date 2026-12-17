@@ -76,7 +76,7 @@ function Register() {
     <div className="min-h-[calc(100dvh-2.5rem)] px-4 py-6 sm:px-6 sm:py-8">
       <div className="mx-auto w-full max-w-6xl">
         <Link to="/" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
-          <Activity className="h-5 w-5 text-primary" /> <span className="font-semibold text-foreground">Pulse Safari</span>
+          <Activity className="h-5 w-5 text-primary" /> <span className="font-semibold text-foreground">Break Pulse</span>
         </Link>
         <div className="mb-5 text-center">
           <Badge variant="secondary" className="rounded-full px-3">Step {selection ? "2" : "1"} of 2</Badge>
@@ -108,7 +108,7 @@ function Register() {
                 ))}
                 <Card className="glass border-primary/25 bg-primary/5 transition-all hover:-translate-y-0.5 hover:shadow-elevated">
                   <CardContent className="flex h-full flex-col p-5">
-                    <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold tracking-tight">3-Day Free Trial</h2><p className="mt-1 text-sm text-muted-foreground">Explore Pulse Safari</p></div><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Clock3 className="h-5 w-5" /></div></div>
+                    <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold tracking-tight">3-Day Free Trial</h2><p className="mt-1 text-sm text-muted-foreground">Explore Break Pulse</p></div><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Clock3 className="h-5 w-5" /></div></div>
                     <p className="mt-4 text-2xl font-bold">Free</p>
                     <p className="mt-2 text-sm text-muted-foreground">Expires at 12:00 AM Qatar time after three calendar days, starting after your request is approved.</p>
                     <ul className="mt-4 flex-1 space-y-2 border-t border-border pt-4"><li className="flex items-start gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>One trial per account</span></li><li className="flex items-start gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>No payment details needed</span></li></ul>

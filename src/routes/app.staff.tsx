@@ -25,10 +25,10 @@ import { RegistrationSwitch } from "@/components/registration-switch";
 export const Route = createFileRoute("/app/staff")({
   component: Staff,
   head: () => ({ meta: [
-    { title: "Staff Management | Safari" },
-    { name: "description", content: "Manage Safari staff accounts, permissions and current subscription plans." },
-    { property: "og:title", content: "Staff Management | Safari" },
-    { property: "og:description", content: "Manage Safari staff accounts, permissions and current subscription plans." },
+    { title: "Staff Management | Break Pulse" },
+    { name: "description", content: "Manage Break Pulse staff accounts, permissions and current subscription plans." },
+    { property: "og:title", content: "Staff Management | Break Pulse" },
+    { property: "og:description", content: "Manage Break Pulse staff accounts, permissions and current subscription plans." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

@@ -27,7 +27,7 @@ function CorporateInquiryEmail({
       <Body style={{ backgroundColor: "#f4f6fb", fontFamily: "Arial, sans-serif", padding: "24px 0" }}>
         <Container style={{ maxWidth: "600px", margin: "0 auto", padding: "28px", borderRadius: "16px", backgroundColor: "#ffffff", color: "#1f2937" }}>
           <Heading style={{ fontSize: "22px", margin: "0 0 8px" }}>New corporate inquiry</Heading>
-          <Text style={{ color: "#64748b", fontSize: "14px" }}>A company has requested information about Pulse Safari.</Text>
+          <Text style={{ color: "#64748b", fontSize: "14px" }}>A company has requested information about Break Pulse.</Text>
           <Section style={{ marginTop: "20px", padding: "16px", borderRadius: "12px", backgroundColor: "#f8fafc" }}>
             <Text><strong>Company:</strong> {company_name}</Text>
             <Text><strong>Contact:</strong> {contact_name}</Text>

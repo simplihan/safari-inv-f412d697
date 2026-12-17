@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="h-9 w-9 rounded-xl gradient-primary grid place-items-center">
           <Activity className="h-5 w-5 text-primary-foreground" />
         </div>
-        <span className="font-semibold tracking-tight">Pulse Safari</span>
+        <span className="font-semibold tracking-tight">Break Pulse</span>
       </Link>
       <nav aria-label="Main navigation" className="mt-2 min-h-0 flex-1 flex flex-col justify-between gap-y-1 overflow-y-auto overscroll-contain pt-2 scrollbar-none">
         {items.map((item) => {
@@ -228,7 +228,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
-          <span className="ml-2 font-semibold md:hidden">Pulse Safari</span>
+          <span className="ml-2 font-semibold md:hidden">Break Pulse</span>
           <div className="ml-auto flex items-center gap-1">
             <RemindersBell />
             <NotificationsBell />
