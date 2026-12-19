@@ -253,7 +253,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
           <p className="truncate text-[10px] text-muted-foreground">
-            {isSuperAdmin ? "Global Platform Owner • All Companies" : profile?.department || roles[0] || "Staff"}
+            {isSuperAdmin ? "Global Platform Owner" : profile?.department || roles[0] || "Staff"}
           </p>
         </div>
       </div>
@@ -330,7 +330,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground truncate mt-0.5">
-                    {isSuperAdmin ? "Global Platform Owner • All Companies" : profile?.email}
+                    {isSuperAdmin ? "Global Platform Owner" : profile?.email}
                   </p>
                   {!isSuperAdmin && <p className="text-xs text-muted-foreground truncate mt-0.5">{profile?.email}</p>}
                   <div className="flex flex-wrap gap-1 mt-2">
