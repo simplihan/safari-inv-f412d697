@@ -47,7 +47,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { profile, roles, signOut, canManage, isStaff, isAdmin, isManager, user, hasPermission } = useAuth();
+  const { profile, roles, signOut, canManage, isStaff, isAdmin, isSuperAdmin, isManager, user, hasPermission } = useAuth();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
@@ -220,7 +220,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
-        {isAdmin && (
+        {isSuperAdmin && (
           <Link
             to="/app/company"
             onClick={() => setOpen(false)}

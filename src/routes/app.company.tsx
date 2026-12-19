@@ -134,8 +134,8 @@ function roleLabel(role: string) {
 }
 
 function CompanyPortal() {
-  const { user, isAdmin } = useAuth();
-  if (!isAdmin) return <Navigate to="/app" replace />;
+  const { user, isSuperAdmin } = useAuth();
+  if (!isSuperAdmin) return <Navigate to="/app" replace />;
   const qc = useQueryClient();
   const createFn = useServerFn(adminCreateUser);
 
@@ -195,8 +195,11 @@ function CompanyPortal() {
     if (selectedCompanyId) return;
     const list = companiesQuery.data ?? [];
     if (!list.length) return;
-    const active = list.find((company) => company.status === "active") ?? list[0];
-    setSelectedCompanyId(active.id);
+    const preferred =
+      list.find((company) => company.name?.trim().toLowerCase() === "safari hypermart") ??
+      list.find((company) => company.status === "active") ??
+      list[0];
+    setSelectedCompanyId(preferred.id);
   }, [companiesQuery.data, selectedCompanyId]);
 
   const allUsageQuery = useQuery({

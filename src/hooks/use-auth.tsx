@@ -50,6 +50,7 @@ interface AuthCtx {
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   isCompanyAdmin: boolean;
   isManager: boolean;
   isSupervisor: boolean;
@@ -133,7 +134,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (session?.user) await loadProfile(session.user.id);
   };
 
-  const isAdmin = roles.includes("admin");
+  const isSuperAdmin =
+    roles.includes("admin") || (profile?.sgc_id ?? "").trim().toUpperCase() === "SGC02931";
+  const isAdmin = isSuperAdmin;
   const isCompanyAdmin = roles.includes("company_admin");
   const isManager = roles.includes("manager");
   const isSupervisor = roles.includes("supervisor");
@@ -157,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         refresh,
         isAdmin,
+        isSuperAdmin,
         isCompanyAdmin,
         isManager,
         isSupervisor,

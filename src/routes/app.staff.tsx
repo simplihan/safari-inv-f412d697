@@ -292,15 +292,38 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
     setExtraDepts((prev) => prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]);
   };
   const save = async () => {
-    const { email: newEmail, ...patch } = form;
-    const { error } = await supabase.from("profiles").update(patch).eq("id", user.id);
-    if (error) return toast.error(friendlyError(error));
+    const { email: newEmail, ...rawPatch } = form;
+    const patch: {
+      full_name?: string;
+      sgc_id?: string | null;
+      department?: string | null;
+      mobile?: string | null;
+      status?: "approved" | "pending" | "rejected";
+      birth_date?: string | null;
+      gender?: string | null;
+    } = {};
+    if (rawPatch.full_name !== undefined) patch.full_name = rawPatch.full_name;
+    if (rawPatch.sgc_id !== undefined) patch.sgc_id = rawPatch.sgc_id;
+    if (rawPatch.department !== undefined) patch.department = rawPatch.department;
+    if (rawPatch.mobile !== undefined) patch.mobile = rawPatch.mobile;
+    if (rawPatch.status !== undefined) patch.status = rawPatch.status;
+    if (rawPatch.birth_date !== undefined) patch.birth_date = rawPatch.birth_date;
+    if (rawPatch.gender !== undefined) patch.gender = rawPatch.gender;
+    const { data: updatedRows, error } = await supabase
+      .from("profiles")
+      .update(patch)
+      .eq("id", user.id)
+      .select("id");
+    if (error) return toast.error(error.message || friendlyError(error));
+    if (!updatedRows || updatedRows.length === 0) {
+      return toast.error("Update failed: no profile row was updated (blocked by permissions or RLS).");
+    }
     // Email change (admin or manager)
     if (canEditEmail && newEmail && newEmail !== origEmail) {
       try {
         await updateEmailFn({ data: { user_id: user.id, email: newEmail } });
       } catch (e: any) {
-        return toast.error(friendlyError(e));
+        return toast.error(e?.message ?? friendlyError(e));
       }
     }
     if (isAdmin) {
@@ -308,11 +331,12 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
       const current = [...(user.roles ?? [])].sort().join(",");
       if (sorted !== current) {
         if (roles.length === 0) return toast.error("Assign at least one role");
-        try {
-          await setRolesFn({ data: { user_id: user.id, roles: roles as any } });
-        } catch (e: any) {
-          return toast.error(friendlyError(e));
-        }
+        const { error: deleteRolesError } = await supabase.from("user_roles").delete().eq("user_id", user.id);
+        if (deleteRolesError) return toast.error(deleteRolesError.message || "Unable to update roles.");
+        const { error: insertRolesError } = await supabase
+          .from("user_roles")
+          .insert(roles.map((role) => ({ user_id: user.id, role: role as any })));
+        if (insertRolesError) return toast.error(insertRolesError.message || "Unable to sync user_roles.");
       }
       // Department assignments
       const deptSorted = [...extraDepts].sort().join(",");
@@ -322,11 +346,13 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
         try {
           await setDeptsFn({ data: { user_id: user.id, departments: extraDepts } });
         } catch (e: any) {
-          return toast.error(friendlyError(e));
+          return toast.error(e?.message ?? friendlyError(e));
         }
       }
     }
-    toast.success("Saved"); onSaved(); onClose();
+    toast.success("Saved");
+    await onSaved?.();
+    onClose();
   };
   const doResetPwd = async () => {
     if (newPwd.length < 8) return toast.error("Password must be at least 8 chars");
