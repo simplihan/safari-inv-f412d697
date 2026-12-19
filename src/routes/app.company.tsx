@@ -25,7 +25,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
-export const Route = createFileRoute('app.company', { component: CompanyPortal });
+export const Route = createFileRoute("/app/company")({ component: CompanyPortal });
 
 function CompanyPortal() {
   const { isCompanyAdmin, isAdmin, profile, refresh } = useAuth();
@@ -49,15 +49,16 @@ function CompanyPortal() {
   });
 
   const { departments, reload: reloadDepartments } = useDepartments();
+  const companyId = profile?.company_id ?? "";
 
   const companyQuery = useQuery({
-    queryKey: ["company-portal", profile?.company_id],
-    enabled: !!profile?.company_id,
+    queryKey: ["company-portal", companyId],
+    enabled: !!companyId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("companies")
         .select("id, name, contact_email, whatsapp_no, seat_limit, status, expires_at")
-        .eq("id", profile!.company_id)
+        .eq("id", companyId)
         .maybeSingle();
       if (error) throw error;
       return data;
@@ -65,22 +66,22 @@ function CompanyPortal() {
   });
 
   const usageQuery = useQuery({
-    queryKey: ["company-seat-usage", profile?.company_id],
-    enabled: !!profile?.company_id,
+    queryKey: ["company-seat-usage", companyId],
+    enabled: !!companyId,
     queryFn: async () => {
-      const { data } = await supabase.rpc("company_seat_usage" as any, { _company_id: profile!.company_id });
+      const { data } = await supabase.rpc("company_seat_usage" as any, { _company_id: companyId });
       return Number(data ?? 0);
     },
   });
 
   const deptsQuery = useQuery({
-    queryKey: ["company-departments", profile?.company_id],
-    enabled: !!profile?.company_id,
+    queryKey: ["company-departments", companyId],
+    enabled: !!companyId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("company_departments")
         .select("*")
-        .eq("company_id", profile!.company_id)
+        .eq("company_id", companyId)
         .order("name");
       if (error) throw error;
       return data ?? [];
@@ -88,13 +89,13 @@ function CompanyPortal() {
   });
 
   const employeesQuery = useQuery({
-    queryKey: ["company-employees", profile?.company_id],
-    enabled: !!profile?.company_id,
+    queryKey: ["company-employees", companyId],
+    enabled: !!companyId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
         .select("id, full_name, email, sgc_id, mobile, department, status, gender")
-        .eq("company_id", profile!.company_id)
+        .eq("company_id", companyId)
         .order("full_name");
       if (error) throw error;
       return data ?? [];
@@ -102,8 +103,8 @@ function CompanyPortal() {
   });
 
   const rolesQuery = useQuery({
-    queryKey: ["company-roles", profile?.company_id],
-    enabled: !!profile?.company_id,
+    queryKey: ["company-roles", companyId],
+    enabled: !!companyId,
     queryFn: async () => {
       const { data } = await supabase.from("user_roles").select("user_id, role");
       const map = new Map<string, string[]>();
@@ -286,7 +287,7 @@ function CompanyPortal() {
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold tracking-tight">Company departments</h2>
-              <Badge variant="secondary">{deptsQuery.data ?? [].length}</Badge>
+              <Badge variant="secondary">{(deptsQuery.data ?? []).length}</Badge>
             </div>
             <div className="flex gap-2">
               <Input value={newDept} onChange={(e) => setNewDept(e.target.value)} placeholder="New department name" className="flex-1" />
@@ -295,25 +296,28 @@ function CompanyPortal() {
               </Button>
             </div>
             <div className="space-y-2">
-              {deptsQuery.data ?? [].map((d) => (
-                <div key={d.id} className="flex items-center justify-between gap-2 px-2 py-2 rounded-lg border border-transparent hover:bg-accent/40">
-                  {editingDept?.id === d.id ? (
-                    <Input value={editingDept.name} onChange={(e) => setEditingDept({ ...editingDept, name: e.target.value })} className="flex-1 text-sm" onBlur={saveDept} />
-                  ) : (
-                    <span className="flex-1 truncate">{d.name}</span>
-                  )}
-                  <div className="flex gap-1">
-                    <Button size="icon" variant="ghost" onClick={() => setEditingDept(editingDept?.id === d.id ? null : { id: d.id, name: d.name })}>
-                      <span className="sr-only">{editingDept?.id === d.id ? "Cancel" : "Rename"}</span>
-                      {editingDept?.id === d.id ? <ArrowLeft className="h-4 w-4" /> : <span className="h-4 w-4">✎</span>}
-                    </Button>
-                    <Button size="icon" variant="outline" onClick={() => setDeletingDept({ id: d.id, name: d.name })} className="text-destructive">
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+              {(deptsQuery.data ?? []).map((d) => {
+                const isEditing = editingDept?.id === d.id;
+                return (
+                  <div key={d.id} className="flex items-center justify-between gap-2 px-2 py-2 rounded-lg border border-transparent hover:bg-accent/40">
+                    {isEditing && editingDept ? (
+                      <Input value={editingDept.name} onChange={(e) => setEditingDept({ id: editingDept.id, name: e.target.value })} className="flex-1 text-sm" onBlur={saveDept} />
+                    ) : (
+                      <span className="flex-1 truncate">{d.name}</span>
+                    )}
+                    <div className="flex gap-1">
+                      <Button size="icon" variant="ghost" onClick={() => setEditingDept(isEditing ? null : { id: d.id, name: d.name })}>
+                        <span className="sr-only">{isEditing ? "Cancel" : "Rename"}</span>
+                        {isEditing ? <ArrowLeft className="h-4 w-4" /> : <span className="h-4 w-4">✎</span>}
+                      </Button>
+                      <Button size="icon" variant="outline" onClick={() => setDeletingDept({ id: d.id, name: d.name })} className="text-destructive">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ))}
-              {deptsQuery.data ?? [].length === 0 && <p className="text-sm text-muted-foreground">No company departments yet.</p>}
+                );
+              })}
+              {(deptsQuery.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">No company departments yet.</p>}
             </div>
           </CardContent>
         </Card>

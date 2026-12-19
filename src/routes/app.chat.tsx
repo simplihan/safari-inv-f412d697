@@ -45,7 +45,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import EmojiPicker, { EmojiStyle, Theme } from "emoji-picker-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute('app.chat', { component: Chat });
+export const Route = createFileRoute("/app/chat")({ component: Chat });
 
 type Person = {
   id: string;
@@ -113,7 +113,7 @@ function presenceLabel(iso: string | null, onlineIds: Set<string>, id: string): 
 }
 
   function Chat() {
-    const { user, profile, canManage, isAdmin, isGlobalAdmin, hasPermission, hasEditPermission, hasGlobalPermission } = useAuth();
+    const { user, profile, canManage, isAdmin } = useAuth();
   const [people, setPeople] = useState<Person[]>([]);
   const [active, setActive] = useState<Person | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -203,21 +203,15 @@ function presenceLabel(iso: string | null, onlineIds: Set<string>, id: string): 
 
   // load contacts (everyone visible to me — RLS handles dept scoping)
   useEffect(() => {
-    let peopleList: any[] = [];
-    if (isGlobalAdmin) {
-      const { data } = await supabase.from("profiles").join("companies")
-        select("user_id", "company_id", "department", "status")
-        .where("status", "=", "active")
-        .eq("id", user.id)
-        .maybeSingle();
-      peopleList = Array.from(data ?? []).map((r: any) => ({ id: r.user_id, company_id: r.company_id, department: r.department, status: r.status }));
-      } else {
-        const { data } = await supabase.rpc("list_directory");
-        peopleList = Array.from(data ?? [])
-          .filter((p) => p.id !== user?.id)
-          .sort((a, b) => (a.full_name ?? "").localeCompare(b.full_name ?? ""));
-      }
-    setPeople(peopleList);
+    if (!user) return;
+    (async () => {
+      const { data } = await supabase.rpc("list_directory");
+      setPeople(
+        ((data ?? []) as any[])
+          .filter((p) => p.id !== user.id)
+          .sort((a, b) => (a.full_name ?? "").localeCompare(b.full_name ?? "")),
+      );
+    })();
   }, [user?.id]);
 
   // Heartbeat: update my last_seen_at every 30s + on focus
@@ -440,11 +434,11 @@ function presenceLabel(iso: string | null, onlineIds: Set<string>, id: string): 
 
   const forwardCandidates = useMemo(
     () =>
-      people.filter((p) => (canManage || sameDept(p) || isGlobalAdmin) && p.full_name.toLowerCase().includes(forwardQ.toLowerCase())),
-    [people, forwardQ, canManage, profile?.department],
+      people.filter((p) => (canManage || sameDept(p) || isAdmin) && p.full_name.toLowerCase().includes(forwardQ.toLowerCase())),
+    [people, forwardQ, canManage, isAdmin, profile?.department],
   );
 
-  if (!canManage && !myDeptChatOn && !isGlobalAdmin) {
+  if (!canManage && !myDeptChatOn && !isAdmin) {
     return (
       <div className="max-w-md mx-auto mt-20 text-center glass-strong rounded-2xl p-8">
         <BellOff className="h-10 w-10 mx-auto text-muted-foreground" />

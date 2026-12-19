@@ -42,7 +42,7 @@ function Register() {
   const [form, setForm] = useState({ full_name: "", sgc_id: "", email: "", mobile: "", department: "", gender: "", password: "" });
   const [transactionId, setTransactionId] = useState("");
   const [paymentMethodId, setPaymentMethodId] = useState("");
-  const [paymentAmount, setPaymentAmount] = useState(() => paidSelection && selectedPlan ? selectedPlan.price_qar : 0);
+  const [paymentAmount, setPaymentAmount] = useState(0);
   const [couponCode, setCouponCode] = useState("");
   const [loading, setLoading] = useState(false);
   const paidSelection = selection?.kind === "plan" && selection.plan.price_qar > 0;
@@ -187,7 +187,7 @@ function Register() {
                   <div className="rounded-lg border border-border bg-background/40 p-2.5"><p className="text-sm font-medium">{selectedPlan?.name}</p><p className="text-xl font-bold">{qar(selectedPlan?.price_qar ?? 0)}</p></div>
                   {paymentMethodsQuery.isPending && <p className="text-sm text-muted-foreground">Loading configured payment instructions…</p>}
                   {paymentMethodsQuery.isError && <p className="text-sm text-destructive">Unable to load payment instructions. Contact us before paying.</p>}
-                  {paymentMethodsQuery.data?.length ? <CheckoutPaymentSelector methods={paymentMethodsQuery.data} selectedMethodId={paymentMethodId} onMethodChange={setPaymentMethodId}                   planAmount={paidSelection ? selectedPlan.price_qar : 0} onAmountChange={setPaymentAmount} onCouponChange={(code) => setCouponCode(code ?? "")} /> : !paymentMethodsQuery.isPending && !paymentMethodsQuery.isError && <p className="text-sm text-destructive">No active payment methods are configured. Contact us before submitting.</p>}
+                  {paymentMethodsQuery.data?.length ? <CheckoutPaymentSelector methods={paymentMethodsQuery.data} selectedMethodId={paymentMethodId} onMethodChange={setPaymentMethodId}                   planAmount={paidSelection && selectedPlan ? selectedPlan.price_qar : 0} onAmountChange={setPaymentAmount} onCouponChange={(code) => setCouponCode(code ?? "")} /> : !paymentMethodsQuery.isPending && !paymentMethodsQuery.isError && <p className="text-sm text-destructive">No active payment methods are configured. Contact us before submitting.</p>}
                   <p className="text-xs text-muted-foreground">Pay the exact plan amount, then enter your transaction reference.</p>
                 </CardContent></Card>
                 {registrationForm}

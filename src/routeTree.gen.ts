@@ -23,6 +23,7 @@ import { Route as AppAuditRouteImport } from './routes/app.audit'
 import { Route as AppChatRouteImport } from './routes/app.chat'
 import { Route as AppChatSettingsRouteImport } from './routes/app.chat-settings'
 import { Route as AppCommonRouteImport } from './routes/app.common'
+import { Route as AppCompanyRouteImport } from './routes/app.company'
 import { Route as AppDashboardRouteImport } from './routes/app.dashboard'
 import { Route as AppDepartmentsRouteImport } from './routes/app.departments'
 import { Route as AppFestivalsRouteImport } from './routes/app.festivals'
@@ -109,6 +110,11 @@ const AppChatSettingsRoute = AppChatSettingsRouteImport.update({
 const AppCommonRoute = AppCommonRouteImport.update({
   id: '/common',
   path: '/common',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCompanyRoute = AppCompanyRouteImport.update({
+  id: '/company',
+  path: '/company',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/app/chat': typeof AppChatRoute
   '/app/chat-settings': typeof AppChatSettingsRoute
   '/app/common': typeof AppCommonRoute
+  '/app/company': typeof AppCompanyRoute
   '/app/dashboard': typeof AppDashboardRoute
   '/app/departments': typeof AppDepartmentsRoute
   '/app/festivals': typeof AppFestivalsRoute
@@ -239,6 +246,7 @@ export interface FileRoutesByTo {
   '/app/chat': typeof AppChatRoute
   '/app/chat-settings': typeof AppChatSettingsRoute
   '/app/common': typeof AppCommonRoute
+  '/app/company': typeof AppCompanyRoute
   '/app/dashboard': typeof AppDashboardRoute
   '/app/departments': typeof AppDepartmentsRoute
   '/app/festivals': typeof AppFestivalsRoute
@@ -272,6 +280,7 @@ export interface FileRoutesById {
   '/app/chat': typeof AppChatRoute
   '/app/chat-settings': typeof AppChatSettingsRoute
   '/app/common': typeof AppCommonRoute
+  '/app/company': typeof AppCompanyRoute
   '/app/dashboard': typeof AppDashboardRoute
   '/app/departments': typeof AppDepartmentsRoute
   '/app/festivals': typeof AppFestivalsRoute
@@ -305,6 +314,7 @@ export interface FileRouteTypes {
     | '/app/chat'
     | '/app/chat-settings'
     | '/app/common'
+    | '/app/company'
     | '/app/dashboard'
     | '/app/departments'
     | '/app/festivals'
@@ -336,6 +346,7 @@ export interface FileRouteTypes {
     | '/app/chat'
     | '/app/chat-settings'
     | '/app/common'
+    | '/app/company'
     | '/app/dashboard'
     | '/app/departments'
     | '/app/festivals'
@@ -368,6 +379,7 @@ export interface FileRouteTypes {
     | '/app/chat'
     | '/app/chat-settings'
     | '/app/common'
+    | '/app/company'
     | '/app/dashboard'
     | '/app/departments'
     | '/app/festivals'
@@ -500,6 +512,13 @@ declare module '@tanstack/react-router' {
       path: '/common'
       fullPath: '/app/common'
       preLoaderRoute: typeof AppCommonRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/company': {
+      id: '/app/company'
+      path: '/company'
+      fullPath: '/app/company'
+      preLoaderRoute: typeof AppCompanyRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/dashboard': {
@@ -635,6 +654,7 @@ interface AppRouteChildren {
   AppChatRoute: typeof AppChatRoute
   AppChatSettingsRoute: typeof AppChatSettingsRoute
   AppCommonRoute: typeof AppCommonRoute
+  AppCompanyRoute: typeof AppCompanyRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppDepartmentsRoute: typeof AppDepartmentsRoute
   AppFestivalsRoute: typeof AppFestivalsRoute
@@ -653,6 +673,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppChatRoute: AppChatRoute,
   AppChatSettingsRoute: AppChatSettingsRoute,
   AppCommonRoute: AppCommonRoute,
+  AppCompanyRoute: AppCompanyRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppDepartmentsRoute: AppDepartmentsRoute,
   AppFestivalsRoute: AppFestivalsRoute,
