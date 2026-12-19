@@ -142,7 +142,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/app/chat", label: "Chat", icon: MessageCircle, show: showChat, badge: unreadTotal },
     { to: "/app/chat-settings", label: "Chat Settings", icon: MessagesSquare, show: isAdmin || isManager },
     { to: "/app/departments", label: "Departments", icon: Building2, show: isAdmin },
-    { to: "/app/company", label: "Company", icon: Building2, show: isAdmin },
     { to: "/app/festivals", label: "Festivals", icon: PartyPopper, show: isAdmin },
     { to: "/app/monitoring", label: "Live Monitoring", icon: Activity, show: canManage || hasPermission("view_monitoring") },
     { to: "/app/timeline", label: "My Activity", icon: History, show: isStaff },
@@ -221,6 +220,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
+        {isAdmin && (
+          <Link
+            to="/app/company"
+            onClick={() => setOpen(false)}
+            className={cn(
+              "flex min-h-8 items-center gap-2 rounded-xl px-3 py-1.5 text-[13px] font-medium transition-all",
+              path === "/app/company"
+                ? "gradient-primary text-primary-foreground shadow-md"
+                : "text-muted-foreground hover:text-foreground hover:bg-accent/40"
+            )}
+          >
+            <Building2 className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">Company Team Portal</span>
+          </Link>
+        )}
       </nav>
       <footer className="mt-1 flex shrink-0 items-center justify-center gap-2 border-t border-border px-1 pt-2 text-center text-[10px] leading-tight text-muted-foreground">
         <span>Copyright © 2026 by Hsn</span><span aria-hidden="true">|</span><span>v1.0.0</span>
