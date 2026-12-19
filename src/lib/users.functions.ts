@@ -13,6 +13,7 @@ const CreateInput = z.object({
   department: z.string().min(1).max(120),
   role: z.enum(["admin", "manager", "supervisor", "staff"]).default("staff"),
   status: z.enum(["pending", "approved", "rejected"]).default("approved"),
+  company_id: z.string().uuid().optional().nullable(),
 });
 
 export const adminCreateUser = createServerFn({ method: "POST" })
@@ -31,6 +32,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       if (callerProfile?.status !== "approved") throw new Error("Forbidden: approved account required");
       if (isCompanyAdmin) {
         if (!callerProfile.company_id) throw new Error("Your corporate account has no company assigned.");
+        if (data.company_id && data.company_id !== callerProfile.company_id) throw new Error("Forbidden: you can only add users to your own company.");
         const [{ data: isAuthorized }, { data: company }, { data: usedSeats }] = await Promise.all([
           supabase.rpc("is_company_admin" as any, { _user_id: userId }),
           supabase.from("companies").select("seat_limit, status, expires_at").eq("id", callerProfile.company_id).maybeSingle(),
@@ -124,6 +126,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       department: data.department,
       gender: data.gender ?? null,
       status: data.status,
+      ...(data.company_id ? { company_id: data.company_id } : {}),
     }).eq("id", uid);
 
     if (data.role !== "staff") {

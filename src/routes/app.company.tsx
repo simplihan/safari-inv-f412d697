@@ -1,65 +1,222 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Building2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { adminCreateUser } from "@/lib/users.functions";
-import { companySetUserRole } from "@/lib/users.functions";
-import { companySetUserActive } from "@/lib/users.functions";
-import { useDepartments } from "@/hooks/use-departments";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/app/company")({ component: CompanyPortal });
 
+type CompanyForm = {
+  name: string;
+  company_code: string;
+  contact_email: string;
+  contact_phone: string;
+  address: string;
+  status: string;
+  plan_id: string;
+  seat_limit: number;
+  default_duty_start: string;
+  default_duty_end: string;
+  default_auto_lunch: boolean;
+  default_lunch_minutes: number;
+  default_max_daily_break_minutes: number;
+  default_max_concurrent_out: number;
+};
+
+type NewCompanyForm = {
+  name: string;
+  company_code: string;
+  contact_email: string;
+  contact_phone: string;
+  address: string;
+  status: string;
+  plan_id: string;
+  seat_limit: number;
+};
+
+type Employee = {
+  id: string;
+  company_id: string | null;
+  full_name: string;
+  email: string;
+  sgc_id: string | null;
+  mobile: string | null;
+  department: string | null;
+  status: string;
+  gender: string | null;
+};
+
+type RuleForm = {
+  duty_start: string;
+  duty_end: string;
+  auto_lunch_enabled: boolean;
+  max_daily_break_minutes: number;
+  max_concurrent_out: number;
+};
+
+type LeaveForm = {
+  user_id: string;
+  request_type: string;
+  start_at: string;
+  end_at: string;
+  reason: string;
+};
+
+const DEFAULT_COMPANY_FORM: CompanyForm = {
+  name: "",
+  company_code: "",
+  contact_email: "",
+  contact_phone: "",
+  address: "",
+  status: "active",
+  plan_id: "",
+  seat_limit: 10,
+  default_duty_start: "09:00",
+  default_duty_end: "17:00",
+  default_auto_lunch: true,
+  default_lunch_minutes: 60,
+  default_max_daily_break_minutes: 60,
+  default_max_concurrent_out: 1,
+};
+
+const DEFAULT_NEW_COMPANY: NewCompanyForm = {
+  name: "",
+  company_code: "",
+  contact_email: "",
+  contact_phone: "",
+  address: "",
+  status: "active",
+  plan_id: "",
+  seat_limit: 10,
+};
+
+const DEFAULT_LEAVE_FORM: LeaveForm = {
+  user_id: "",
+  request_type: "leave",
+  start_at: "",
+  end_at: "",
+  reason: "",
+};
+
+function timeValue(value: string | null | undefined, fallback: string) {
+  return (value ?? fallback).slice(0, 5);
+}
+
+function formatDateTime(value: string) {
+  return new Date(value).toLocaleString();
+}
+
+function roleLabel(role: string) {
+  if (role === "company_admin") return "Corporate Admin";
+  if (role === "supervisor") return "Department Supervisor";
+  if (role === "admin") return "Global Admin";
+  return "Staff";
+}
+
 function CompanyPortal() {
-  const { isCompanyAdmin, isAdmin, profile, refresh } = useAuth();
+  const { user, isAdmin } = useAuth();
   if (!isAdmin) return <Navigate to="/app" replace />;
   const qc = useQueryClient();
-
   const createFn = useServerFn(adminCreateUser);
-  const setRoleFn = useServerFn(companySetUserRole);
-  const setActiveFn = useServerFn(companySetUserActive);
 
-  const [deletingDept, setDeletingDept] = useState<{ id: string; name: string } | null>(null);
-  const [editName, setEditName] = useState("");
-  const [savingName, setSavingName] = useState(false);
+  const [selectedCompanyId, setSelectedCompanyId] = useState("");
+  const [activeTab, setActiveTab] = useState("overview");
+  const [companyForm, setCompanyForm] = useState<CompanyForm>(DEFAULT_COMPANY_FORM);
+  const [savingCompany, setSavingCompany] = useState(false);
+  const [newCompany, setNewCompany] = useState<NewCompanyForm>(DEFAULT_NEW_COMPANY);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creatingCompany, setCreatingCompany] = useState(false);
+
   const [newDept, setNewDept] = useState("");
   const [editingDept, setEditingDept] = useState<{ id: string; name: string } | null>(null);
   const [deptBusy, setDeptBusy] = useState(false);
+
   const [addOpen, setAddOpen] = useState(false);
   const [addBusy, setAddBusy] = useState(false);
-  const [form, setForm] = useState({
-    full_name: "", email: "", password: "", sgc_id: "", mobile: "", department: "",
+  const [employeeForm, setEmployeeForm] = useState({
+    full_name: "",
+    email: "",
+    password: "",
+    sgc_id: "",
+    mobile: "",
+    department: "",
   });
 
-  const { departments, reload: reloadDepartments } = useDepartments();
-  const companyId = profile?.company_id ?? "";
+  const [roleBusyId, setRoleBusyId] = useState<string | null>(null);
+  const [ruleTarget, setRuleTarget] = useState<Employee | null>(null);
+  const [ruleForm, setRuleForm] = useState<RuleForm>({
+    duty_start: "09:00",
+    duty_end: "17:00",
+    auto_lunch_enabled: true,
+    max_daily_break_minutes: 60,
+    max_concurrent_out: 1,
+  });
+  const [ruleBusy, setRuleBusy] = useState(false);
+
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const [leaveForm, setLeaveForm] = useState<LeaveForm>(DEFAULT_LEAVE_FORM);
+
+  const isAllView = selectedCompanyId === "all";
+  const companyId = selectedCompanyId && selectedCompanyId !== "all" ? selectedCompanyId : "";
+
+  const companiesQuery = useQuery({
+    queryKey: ["super-admin-companies"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("companies").select("*").order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  useEffect(() => {
+    if (selectedCompanyId) return;
+    const list = companiesQuery.data ?? [];
+    if (!list.length) return;
+    const active = list.find((company) => company.status === "active") ?? list[0];
+    setSelectedCompanyId(active.id);
+  }, [companiesQuery.data, selectedCompanyId]);
+
+  const allUsageQuery = useQuery({
+    queryKey: ["all-company-usage", companiesQuery.data?.length ?? 0],
+    enabled: isAllView && !!companiesQuery.data?.length,
+    queryFn: async () => {
+      const list = companiesQuery.data ?? [];
+      const entries = await Promise.all(
+        list.map(async (company) => {
+          const { data } = await supabase.rpc("company_seat_usage" as any, { _company_id: company.id });
+          return [company.id, Number(data ?? 0)] as const;
+        }),
+      );
+      return Object.fromEntries(entries) as Record<string, number>;
+    },
+  });
 
   const companyQuery = useQuery({
     queryKey: ["company-portal", companyId],
     enabled: !!companyId,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("companies")
-        .select("id, name, contact_email, whatsapp_no, seat_limit, status, expires_at")
-        .eq("id", companyId)
-        .maybeSingle();
+      const { data, error } = await supabase.from("companies").select("*").eq("id", companyId).maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -94,11 +251,11 @@ function CompanyPortal() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, full_name, email, sgc_id, mobile, department, status, gender")
+        .select("id, company_id, full_name, email, sgc_id, mobile, department, status, gender")
         .eq("company_id", companyId)
         .order("full_name");
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as Employee[];
     },
   });
 
@@ -108,308 +265,1042 @@ function CompanyPortal() {
     queryFn: async () => {
       const { data } = await supabase.from("user_roles").select("user_id, role");
       const map = new Map<string, string[]>();
-      (data ?? []).forEach((r) => {
-        const list = map.get(r.user_id) ?? [];
-        if (!list.includes(r.role)) list.push(r.role);
-        map.set(r.user_id, list);
+      (data ?? []).forEach((row) => {
+        const list = map.get(row.user_id) ?? [];
+        if (!list.includes(row.role)) list.push(row.role);
+        map.set(row.user_id, list);
       });
       return map;
     },
   });
 
-  const company = companyQuery.data;
-  if (!profile?.company_id) {
-    return (
-      <div className="space-y-6 max-w-2xl">
-        <h1 className="text-3xl font-bold tracking-tight">Company Team Portal</h1>
-        <p className="text-muted-foreground">Your account is not linked to a company. A global admin must assign you as a company admin first.</p>
-      </div>
-    );
-  }
-  if (companyQuery.isPending || usageQuery.isPending || deptsQuery.isPending || employeesQuery.isPending) {
-    return <p className="p-6 text-muted-foreground">Loading company portal…</p>;
-  }
-  if (companyQuery.isError) return <div className="p-6 text-destructive">Unable to load your company.</div>;
-  if (!company) return <div className="p-6 text-destructive">Unable to load your company.</div>;
+  const rulesQuery = useQuery({
+    queryKey: ["company-user-rules", companyId],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("company_user_rules")
+        .select("*")
+        .eq("company_id", companyId);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 
+  const leaveQuery = useQuery({
+    queryKey: ["company-leave-requests", companyId],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("leave_requests")
+        .select("*")
+        .eq("company_id", companyId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  useEffect(() => {
+    const company = companyQuery.data;
+    if (!company) return;
+    setCompanyForm({
+      name: company.name ?? "",
+      company_code: company.company_code ?? "",
+      contact_email: company.contact_email ?? "",
+      contact_phone: company.contact_phone ?? "",
+      address: company.address ?? "",
+      status: company.status ?? "active",
+      plan_id: company.plan_id ?? "",
+      seat_limit: company.seat_limit ?? 1,
+      default_duty_start: timeValue(company.default_duty_start, "09:00"),
+      default_duty_end: timeValue(company.default_duty_end, "17:00"),
+      default_auto_lunch: company.default_auto_lunch ?? true,
+      default_lunch_minutes: company.default_lunch_minutes ?? 60,
+      default_max_daily_break_minutes: company.default_max_daily_break_minutes ?? 60,
+      default_max_concurrent_out: company.default_max_concurrent_out ?? 1,
+    });
+  }, [companyQuery.data]);
+
+  const employees = employeesQuery.data ?? [];
+  const departments = deptsQuery.data ?? [];
+  const roleMap = rolesQuery.data;
+  const userRules = rulesQuery.data ?? [];
+  const leaveRequests = leaveQuery.data ?? [];
   const used = usageQuery.data ?? 0;
-  const limit = company.seat_limit ?? 0;
+  const seatLimit = Math.max(1, Number(companyForm.seat_limit) || 1);
+  const seatPercent = Math.min(100, Math.round((used / seatLimit) * 100));
 
-  const saveCompanyName = async () => {
-    const name = editName.trim();
-    if (!name || name === company.name || savingName) return;
-    setSavingName(true);
-    const { error } = await supabase.from("companies").update({ name }).eq("id", company.id);
-    setSavingName(false);
-    if (error) return toast.error("Unable to update company name.");
-    toast.success("Company name updated");
-    setEditName(company.name);
-    await qc.invalidateQueries({ queryKey: ["company-portal"] });
+  const updateCompanyForm = (patch: Partial<CompanyForm>) => setCompanyForm((form) => ({ ...form, ...patch }));
+  const updateNewCompany = (patch: Partial<NewCompanyForm>) => setNewCompany((form) => ({ ...form, ...patch }));
+  const updateEmployeeForm = (patch: Partial<typeof employeeForm>) => setEmployeeForm((form) => ({ ...form, ...patch }));
+
+  const invalidateCompany = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["company-portal", companyId] }),
+      qc.invalidateQueries({ queryKey: ["company-seat-usage", companyId] }),
+      qc.invalidateQueries({ queryKey: ["company-employees", companyId] }),
+      qc.invalidateQueries({ queryKey: ["company-roles", companyId] }),
+      qc.invalidateQueries({ queryKey: ["super-admin-companies"] }),
+      qc.invalidateQueries({ queryKey: ["all-company-usage"] }),
+    ]);
+  };
+
+  const createCompany = async () => {
+    const name = newCompany.name.trim();
+    if (!name) return toast.error("Company name is required.");
+    if (creatingCompany) return;
+    setCreatingCompany(true);
+    try {
+      const { data, error } = await supabase
+        .from("companies")
+        .insert({
+          name,
+          company_code: newCompany.company_code.trim() || null,
+          contact_email: newCompany.contact_email.trim() || null,
+          contact_phone: newCompany.contact_phone.trim() || null,
+          address: newCompany.address.trim() || null,
+          status: newCompany.status,
+          plan_id: newCompany.plan_id.trim() || null,
+          seat_limit: Math.max(1, Math.floor(Number(newCompany.seat_limit) || 1)),
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      toast.success(`Created "${name}"`);
+      setCreateOpen(false);
+      setNewCompany(DEFAULT_NEW_COMPANY);
+      await qc.invalidateQueries({ queryKey: ["super-admin-companies"] });
+      if (data?.id) {
+        setSelectedCompanyId(data.id);
+        setActiveTab("overview");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to create company.");
+    } finally {
+      setCreatingCompany(false);
+    }
+  };
+
+  const saveCompany = async () => {
+    const name = companyForm.name.trim();
+    if (!companyId) return;
+    if (!name) return toast.error("Company name is required.");
+    if (savingCompany) return;
+    setSavingCompany(true);
+    try {
+      const { error } = await supabase
+        .from("companies")
+        .update({
+          name,
+          company_code: companyForm.company_code.trim() || null,
+          contact_email: companyForm.contact_email.trim() || null,
+          contact_phone: companyForm.contact_phone.trim() || null,
+          address: companyForm.address.trim() || null,
+          status: companyForm.status,
+          plan_id: companyForm.plan_id.trim() || null,
+          seat_limit: Math.max(1, Math.floor(Number(companyForm.seat_limit) || 1)),
+          default_duty_start: companyForm.default_duty_start || "09:00",
+          default_duty_end: companyForm.default_duty_end || "17:00",
+          default_auto_lunch: companyForm.default_auto_lunch,
+          default_lunch_minutes: Math.max(0, Math.floor(Number(companyForm.default_lunch_minutes) || 0)),
+          default_max_daily_break_minutes: Math.max(0, Math.floor(Number(companyForm.default_max_daily_break_minutes) || 0)),
+          default_max_concurrent_out: Math.max(0, Math.floor(Number(companyForm.default_max_concurrent_out) || 0)),
+        })
+        .eq("id", companyId);
+      if (error) throw error;
+      toast.success("Company details saved");
+      await invalidateCompany();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to save company details.");
+    } finally {
+      setSavingCompany(false);
+    }
+  };
+
+  const applyUserRole = async (userId: string, role: "company_admin" | "supervisor" | "staff") => {
+    const existing = roleMap?.get(userId) ?? [];
+    if (existing.includes("admin")) throw new Error("Cannot change the role of a global admin.");
+    const { error: deleteError } = await supabase.from("user_roles").delete().eq("user_id", userId);
+    if (deleteError) throw deleteError;
+    const { error: insertError } = await supabase.from("user_roles").insert({ user_id: userId, role });
+    if (insertError) throw insertError;
+  };
+
+  const changeCorporateAdmin = async (employeeId: string | null) => {
+    if (!companyId || !companyQuery.data) return;
+    const previous = companyQuery.data.manager_user_id ?? null;
+    if (employeeId) {
+      if (!employees.some((employee) => employee.id === employeeId)) {
+        throw new Error("Choose a team member from this company.");
+      }
+      await applyUserRole(employeeId, "company_admin");
+    }
+    const { error } = await supabase
+      .from("companies")
+      .update({ manager_user_id: employeeId })
+      .eq("id", companyId);
+    if (error) throw error;
+    if (previous && previous !== employeeId) {
+      const previousRoles = roleMap?.get(previous) ?? [];
+      if (!previousRoles.includes("admin")) {
+        const { error: removeError } = await supabase
+          .from("user_roles")
+          .delete()
+          .eq("user_id", previous)
+          .eq("role", "company_admin");
+        if (removeError) throw removeError;
+        const { data: remaining } = await supabase.from("user_roles").select("role").eq("user_id", previous);
+        if (!remaining?.length) {
+          const { error: fallbackError } = await supabase
+            .from("user_roles")
+            .insert({ user_id: previous, role: "staff" });
+          if (fallbackError) throw fallbackError;
+        }
+      }
+    }
+  };
+
+  const assignCorporateAdmin = async (employeeId: string | null) => {
+    if (roleBusyId) return;
+    setRoleBusyId(employeeId ?? "none");
+    try {
+      await changeCorporateAdmin(employeeId);
+      toast.success(employeeId ? "Corporate Admin updated" : "Corporate Admin cleared");
+      await invalidateCompany();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to update Corporate Admin.");
+    } finally {
+      setRoleBusyId(null);
+    }
+  };
+
+  const setEmployeeRole = async (employee: Employee, role: "company_admin" | "supervisor" | "staff") => {
+    if (!companyId || roleBusyId) return;
+    setRoleBusyId(employee.id);
+    try {
+      if (role === "company_admin") {
+        await changeCorporateAdmin(employee.id);
+      } else {
+        await applyUserRole(employee.id, role);
+        if (companyQuery.data?.manager_user_id === employee.id) {
+          const { error } = await supabase
+            .from("companies")
+            .update({ manager_user_id: null })
+            .eq("id", companyId);
+          if (error) throw error;
+        }
+      }
+      toast.success("Role updated");
+      await invalidateCompany();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to update role.");
+    } finally {
+      setRoleBusyId(null);
+    }
   };
 
   const createDept = async () => {
     const name = newDept.trim();
-    if (!name || deptBusy) return;
+    if (!companyId || !name || deptBusy) return;
     setDeptBusy(true);
-    const { error } = await supabase.from("company_departments").insert({ company_id: company.id, name });
+    const { error } = await supabase.from("company_departments").insert({ company_id: companyId, name });
     setDeptBusy(false);
     if (error) return toast.error("Unable to create department.");
     toast.success(`Created "${name}"`);
     setNewDept("");
-    await refetchDepartments();
+    await qc.invalidateQueries({ queryKey: ["company-departments", companyId] });
   };
 
   const saveDept = async () => {
-    if (!editingDept) return;
+    if (!companyId || !editingDept || deptBusy) return;
     const name = editingDept.name.trim();
-    if (!name || deptBusy) return;
+    if (!name) return;
     setDeptBusy(true);
     const { error } = await supabase.from("company_departments").update({ name }).eq("id", editingDept.id);
     setDeptBusy(false);
     if (error) return toast.error("Unable to rename department.");
     toast.success("Department renamed");
     setEditingDept(null);
-    await refetchDepartments();
+    await qc.invalidateQueries({ queryKey: ["company-departments", companyId] });
   };
 
-  const refetchDepartments = useCallback(async () => {
-    await qc.invalidateQueries({ queryKey: ["company-departments"] });
-    reloadDepartments();
-  }, [qc, reloadDepartments]);
-
-  const doDeleteDept = async () => {
-    if (!deletingDept) return;
+  const deleteDept = async (dept: { id: string; name: string }) => {
+    if (!companyId || deptBusy) return;
     setDeptBusy(true);
-    const { error } = await supabase.from("company_departments").delete().eq("id", deletingDept.id);
+    const { error } = await supabase.from("company_departments").delete().eq("id", dept.id);
     setDeptBusy(false);
-    setDeletingDept(null);
     if (error) return toast.error("Unable to delete department.");
-    toast.success(`Deleted "${deletingDept.name}"`);
-    await refetchDepartments();
+    toast.success(`Deleted "${dept.name}"`);
+    await qc.invalidateQueries({ queryKey: ["company-departments", companyId] });
   };
 
-  const createEmployee = useCallback(async () => {
+  const createEmployee = async () => {
+    if (!companyId || addBusy) return;
+    if (!employeeForm.department) return toast.error("Choose a department.");
     setAddBusy(true);
     try {
       await createFn({
         data: {
-          email: form.email,
-          password: form.password,
-          full_name: form.full_name,
-          sgc_id: form.sgc_id,
-          mobile: form.mobile || null,
-          department: form.department,
+          email: employeeForm.email,
+          password: employeeForm.password,
+          full_name: employeeForm.full_name,
+          sgc_id: employeeForm.sgc_id,
+          mobile: employeeForm.mobile || null,
+          department: employeeForm.department,
           role: "staff",
           status: "approved",
+          company_id: companyId,
         },
       });
-      toast.success(`Added ${form.full_name}`);
+      toast.success(`Added ${employeeForm.full_name}`);
       setAddOpen(false);
-      setForm({ full_name: "", email: "", password: "", sgc_id: "", mobile: "", department: "" });
-      await qc.invalidateQueries({ queryKey: ["company-employees"] });
-      await qc.invalidateQueries({ queryKey: ["company-seat-usage"] });
+      setEmployeeForm({ full_name: "", email: "", password: "", sgc_id: "", mobile: "", department: "" });
+      await invalidateCompany();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to add employee.");
     } finally {
       setAddBusy(false);
     }
-  }, [createFn, qc, form]);
-
-  const setRole = async (userId: string, role: "staff" | "manager") => {
-    try {
-      await setRoleFn({ data: { user_id: userId, role } });
-      toast.success("Role updated");
-      await qc.invalidateQueries({ queryKey: ["company-roles"] });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to update role.");
-    }
   };
 
-  const setActive = async (userId: string, active: boolean) => {
-    try {
-      await setActiveFn({ data: { user_id: userId, active } });
-      toast.success(active ? "Employee approved" : "Employee deactivated");
-      await qc.invalidateQueries({ queryKey: ["company-employees"] });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to update status.");
-    }
+  const updateEmployeeDepartment = async (employee: Employee, department: string) => {
+    if (!companyId) return;
+    const nextDepartment = department === "unassigned" ? null : department;
+    const { error } = await supabase
+      .from("profiles")
+      .update({ department: nextDepartment })
+      .eq("id", employee.id)
+      .eq("company_id", companyId);
+    if (error) return toast.error("Unable to move employee.");
+    toast.success("Department updated");
+    await qc.invalidateQueries({ queryKey: ["company-employees", companyId] });
   };
 
-  const employeeRoles = (id: string) => (rolesQuery.data as Map<string, string[]> ?? new Map()).get(id) ?? ["staff"];
-  const isManager = (id: string) => employeeRoles(id).includes("manager");
+  const toggleEmployeeActive = async (employee: Employee) => {
+    if (!companyId) return;
+    const nextStatus = employee.status === "approved" ? "rejected" : "approved";
+    const { error } = await supabase
+      .from("profiles")
+      .update({ status: nextStatus })
+      .eq("id", employee.id)
+      .eq("company_id", companyId);
+    if (error) return toast.error(error.message || "Unable to update employee status.");
+    toast.success(nextStatus === "approved" ? "Employee approved" : "Employee deactivated");
+    await invalidateCompany();
+  };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Company Team Portal</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage {company.name} — pooled seats {used} / {limit}, departments and employees.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant={used >= limit ? "destructive" : "secondary"} className="rounded-full px-3 py-1.5">
-            {used >= limit ? "Seat limit reached" : `${limit - used} seats available`}
-          </Badge>
-          {company.status !== "active" && <Badge variant="destructive" className="rounded-full px-3 py-1.5">{company.status}</Badge>}
-        </div>
+  const openRules = (employee: Employee) => {
+    const existing = userRules.find((rule) => rule.user_id === employee.id);
+    setRuleForm(
+      existing
+        ? {
+            duty_start: timeValue(existing.duty_start, "09:00"),
+            duty_end: timeValue(existing.duty_end, "17:00"),
+            auto_lunch_enabled: existing.auto_lunch_enabled,
+            max_daily_break_minutes: existing.max_daily_break_minutes,
+            max_concurrent_out: existing.max_concurrent_out,
+          }
+        : {
+            duty_start: companyForm.default_duty_start || "09:00",
+            duty_end: companyForm.default_duty_end || "17:00",
+            auto_lunch_enabled: companyForm.default_auto_lunch,
+            max_daily_break_minutes: companyForm.default_max_daily_break_minutes,
+            max_concurrent_out: companyForm.default_max_concurrent_out,
+          },
+    );
+    setRuleTarget(employee);
+  };
+
+  const saveRule = async () => {
+    if (!companyId || !ruleTarget || ruleBusy) return;
+    setRuleBusy(true);
+    const { error } = await supabase.from("company_user_rules").upsert(
+      {
+        company_id: companyId,
+        user_id: ruleTarget.id,
+        duty_start: ruleForm.duty_start || "09:00",
+        duty_end: ruleForm.duty_end || "17:00",
+        auto_lunch_enabled: ruleForm.auto_lunch_enabled,
+        max_daily_break_minutes: Math.max(0, Math.floor(Number(ruleForm.max_daily_break_minutes) || 0)),
+        max_concurrent_out: Math.max(0, Math.floor(Number(ruleForm.max_concurrent_out) || 0)),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "company_id,user_id" },
+    );
+    setRuleBusy(false);
+    if (error) return toast.error(error.message || "Unable to save user rules.");
+    toast.success(`Rules saved for ${ruleTarget.full_name}`);
+    setRuleTarget(null);
+    await qc.invalidateQueries({ queryKey: ["company-user-rules", companyId] });
+  };
+
+  const clearRule = async () => {
+    if (!companyId || !ruleTarget || ruleBusy) return;
+    setRuleBusy(true);
+    const { error } = await supabase
+      .from("company_user_rules")
+      .delete()
+      .eq("company_id", companyId)
+      .eq("user_id", ruleTarget.id);
+    setRuleBusy(false);
+    if (error) return toast.error(error.message || "Unable to clear user rules.");
+    toast.success(`Cleared rules for ${ruleTarget.full_name}`);
+    setRuleTarget(null);
+    await qc.invalidateQueries({ queryKey: ["company-user-rules", companyId] });
+  };
+
+  const reviewLeave = async (requestId: string, decision: "approved" | "rejected") => {
+    if (!companyId) return;
+    const { error } = await supabase
+      .from("leave_requests")
+      .update({ status: decision, reviewed_by: user?.id ?? null, reviewed_at: new Date().toISOString() })
+      .eq("id", requestId)
+      .eq("company_id", companyId);
+    if (error) return toast.error("Unable to update request.");
+    toast.success(decision === "approved" ? "Request approved" : "Request rejected");
+    await qc.invalidateQueries({ queryKey: ["company-leave-requests", companyId] });
+  };
+
+  const createLeaveRequest = async () => {
+    if (!companyId || leaveBusy) return;
+    if (!leaveForm.user_id) return toast.error("Choose an employee.");
+    if (!leaveForm.start_at || !leaveForm.end_at) return toast.error("Enter a start and end time.");
+    const start = new Date(leaveForm.start_at);
+    const end = new Date(leaveForm.end_at);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+      return toast.error("End time must be after start time.");
+    }
+    setLeaveBusy(true);
+    const { error } = await supabase.from("leave_requests").insert({
+      company_id: companyId,
+      user_id: leaveForm.user_id,
+      request_type: leaveForm.request_type,
+      start_at: start.toISOString(),
+      end_at: end.toISOString(),
+      reason: leaveForm.reason.trim() || null,
+      status: "pending",
+    });
+    setLeaveBusy(false);
+    if (error) return toast.error("Unable to create request.");
+    toast.success("Request added");
+    setLeaveOpen(false);
+    setLeaveForm(DEFAULT_LEAVE_FORM);
+    await qc.invalidateQueries({ queryKey: ["company-leave-requests", companyId] });
+  };
+
+  const selectedCompany = companyQuery.data;
+  const statusOptions = Array.from(new Set(["active", "trial", "suspended", companyForm.status].filter(Boolean)));
+  const employeeNameById = new Map(employees.map((employee) => [employee.id, employee.full_name]));
+
+  const header = (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Company Portal</h1>
+        <p className="text-muted-foreground mt-1">
+          Super Admin · manage companies, seats, departments, team access, duty rules, and leave requests.
+        </p>
       </div>
-
-      <Card className="glass rounded-xl p-4 sm:p-5">
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label className="font-medium text-sm">Company name</Label>
-              <div className="flex gap-2">
-                <Input value={editName} onChange={(e) => setEditName(e.target.value)} disabled={savingName || editName !== company.name} className="flex-1" />
-                <Button disabled={savingName || editName.trim() === "" || editName === company.name} onClick={saveCompanyName} className="gradient-primary border-0 text-primary-foreground">
-                  {savingName ? "Saving…" : "Save name"}
-                </Button>
-              </div>
-              {company.contact_email && <p className="text-xs text-muted-foreground">Contact: {company.contact_email}</p>}
-              {company.whatsapp_no && <p className="text-xs text-muted-foreground">WhatsApp: {company.whatsapp_no}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label className="font-medium text-sm">Pooled seats</Label>
-              <div className="text-2xl font-bold tabular-nums">{used} / {limit}</div>
-              <p className="text-xs text-muted-foreground">Approved employees in this company, excluding the company admin account.</p>
-            </div>
-          </div>
-          <div className="border-t border-border pt-4 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm text-muted-foreground">Plan status: {company.status}{company.expires_at ? ` · expires ${new Date(company.expires_at).toLocaleDateString()}` : ""}</span>
-            {isCompanyAdmin && <Button variant="outline" size="sm" onClick={() => void refresh()}>Refresh</Button>}
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="glass rounded-xl p-4 sm:p-5">
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold tracking-tight">Company departments</h2>
-              <Badge variant="secondary">{(deptsQuery.data ?? []).length}</Badge>
-            </div>
-            <div className="flex gap-2">
-              <Input value={newDept} onChange={(e) => setNewDept(e.target.value)} placeholder="New department name" className="flex-1" />
-              <Button onClick={createDept} disabled={deptBusy || !newDept.trim()} className="gradient-primary border-0 text-primary-foreground">
-                {deptBusy ? "Adding…" : <><Plus className="h-4 w-4 mr-2" />Add</>}
-              </Button>
-            </div>
-            <div className="space-y-2">
-              {(deptsQuery.data ?? []).map((d) => {
-                const isEditing = editingDept?.id === d.id;
-                return (
-                  <div key={d.id} className="flex items-center justify-between gap-2 px-2 py-2 rounded-lg border border-transparent hover:bg-accent/40">
-                    {isEditing && editingDept ? (
-                      <Input value={editingDept.name} onChange={(e) => setEditingDept({ id: editingDept.id, name: e.target.value })} className="flex-1 text-sm" onBlur={saveDept} />
-                    ) : (
-                      <span className="flex-1 truncate">{d.name}</span>
-                    )}
-                    <div className="flex gap-1">
-                      <Button size="icon" variant="ghost" onClick={() => setEditingDept(isEditing ? null : { id: d.id, name: d.name })}>
-                        <span className="sr-only">{isEditing ? "Cancel" : "Rename"}</span>
-                        {isEditing ? <ArrowLeft className="h-4 w-4" /> : <span className="h-4 w-4">✎</span>}
-                      </Button>
-                      <Button size="icon" variant="outline" onClick={() => setDeletingDept({ id: d.id, name: d.name })} className="text-destructive">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-              {(deptsQuery.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">No company departments yet.</p>}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="glass rounded-xl p-4 sm:p-5">
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold tracking-tight">Employees</h2>
-              <Button size="sm" onClick={() => setAddOpen(true)} disabled={addBusy} className="gradient-primary border-0 text-primary-foreground hidden sm:flex">
-                <Plus className="h-4 w-4 mr-2" />Add employee
-              </Button>
-              <Button size="sm" onClick={() => setAddOpen(true)} disabled={addBusy} className="lg:hidden gradient-primary border-0 text-primary-foreground"><Plus className="h-4 w-4 mr-2" /></Button>
-            </div>
-            <p className="text-sm text-muted-foreground">Used {used} of {limit} pooled seats.</p>
-            <div className="overflow-x-auto border border-border rounded-lg">
-              <table className="w-full text-sm">
-                <thead className="text-left text-muted-foreground">
-                  <tr><th className="px-4 py-3 align-top">Employee</th><th className="px-4 py-3 align-top">Department</th><th className="px-4 py-3 align-top">Role</th><th className="px-4 py-3 align-top">Status</th></tr>
-                </thead>
-                <tbody>
-                  {(employeesQuery.data ?? []).map((e) => {
-                    const roles = employeeRoles(e.id);
-                    return (
-                      <tr key={e.id} className="border-t border-border">
-                        <td className="px-4 py-3 align-top"><p className="font-medium break-words">{e.full_name}</p><p className="text-xs text-muted-foreground break-all">{e.email}</p></td>
-                        <td className="px-4 py-3 align-top break-words whitespace-normal max-w-[260px]">{e.department ?? "—"}</td>
-                        <td className="px-4 py-3 align-top break-words whitespace-normal max-w-[260px]">
-                          <div className="w-[140px]"><Select value={isManager(e.id) ? "manager" : "staff"} onValueChange={(role) => void setRole(e.id, role as "staff" | "manager")}>
-                            <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                            <SelectContent><SelectItem value="staff">Staff</SelectItem><SelectItem value="manager">Manager</SelectItem></SelectContent>
-                          </Select></div>
-                        </td>
-                        <td className="px-4 py-3 align-top break-words whitespace-normal max-w-[260px]">
-                          <Badge variant={e.status === "approved" ? "default" : "secondary"} className="rounded-full capitalize">{e.status}</Badge>
-                          <Button size="sm" onClick={() => void setActive(e.id, e.status !== "approved")} className="ml-2">
-                            {e.status === "approved" ? "Deactivate" : "Approve"}
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {(employeesQuery.data ?? []).length === 0 && (
-                    <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">No employees yet.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          value={selectedCompanyId || undefined}
+          onValueChange={(value) => {
+            setSelectedCompanyId(value);
+            setActiveTab("overview");
+          }}
+        >
+          <SelectTrigger className="w-[260px]" aria-label="Select Company">
+            <SelectValue placeholder="Select Company" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Companies</SelectItem>
+            {(companiesQuery.data ?? []).map((company) => (
+              <SelectItem key={company.id} value={company.id}>
+                {company.name}
+                {company.company_code ? ` (${company.company_code})` : ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          onClick={() => setCreateOpen(true)}
+          className="gradient-primary border-0 text-primary-foreground"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Create New Company
+        </Button>
       </div>
+    </div>
+  );
 
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="max-w-sm">
+  const dialog = (
+    <>
+      <Dialog open={createOpen} onOpenChange={(open) => { if (!creatingCompany) setCreateOpen(open); }}>
+        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Add employee</DialogTitle>
-            <DialogDescription>Creates a staff account in {company.name} within your remaining pooled seats.</DialogDescription>
+            <DialogTitle>Create New Company</DialogTitle>
+            <DialogDescription>Add a new company record. No existing data is changed.</DialogDescription>
           </DialogHeader>
-          <form onSubmit={(e) => { e.preventDefault(); createEmployee(); }} className="space-y-3 mt-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Full name</Label>
-                <Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required className="mt-1" />
-              </div>
-              <div>
-                <Label>Email</Label>
-                <Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} type="email" required className="mt-1" />
-              </div>
-              <div className="col-span-2">
-                <Label>SGC / Employee number</Label>
-                <Input value={form.sgc_id} onChange={(e) => setForm({ ...form, sgc_id: e.target.value })} required className="mt-1" />
-              </div>
-              <div className="col-span-2">
-                <Label>Mobile</Label>
-                <Input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} type="tel" className="mt-1" />
-              </div>
-              <div>
-                <Label>Department</Label>
-                <Select value={form.department} onValueChange={(v) => setForm({ ...form, department: v ?? "" })} required>
-                  <SelectTrigger className="mt-1 h-9"><SelectValue placeholder="Select department" /></SelectTrigger>
-                  <SelectContent>{departments.map((d) => <SelectItem key={d.name} value={d.name}>{d.name}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label>Company Name</Label>
+              <Input className="mt-1" value={newCompany.name} onChange={(e) => updateNewCompany({ name: e.target.value })} />
             </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => setAddOpen(false)} disabled={addBusy}>Cancel</Button>
-              <Button type="submit" disabled={addBusy || !form.department} className="gradient-primary border-0 text-primary-foreground">
-                {addBusy ? "Adding…" : "Add employee"}
-              </Button>
+            <div>
+              <Label>Company Code / Slug</Label>
+              <Input className="mt-1" value={newCompany.company_code} onChange={(e) => updateNewCompany({ company_code: e.target.value })} placeholder="acme-qatar" />
             </div>
-          </form>
+            <div>
+              <Label>Subscription Status</Label>
+              <Select value={newCompany.status} onValueChange={(value) => updateNewCompany({ status: value })}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="trial">Trial</SelectItem>
+                  <SelectItem value="suspended">Suspended</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Contact Email</Label>
+              <Input type="email" className="mt-1" value={newCompany.contact_email} onChange={(e) => updateNewCompany({ contact_email: e.target.value })} />
+            </div>
+            <div>
+              <Label>Contact Phone</Label>
+              <Input type="tel" className="mt-1" value={newCompany.contact_phone} onChange={(e) => updateNewCompany({ contact_phone: e.target.value })} />
+            </div>
+            <div>
+              <Label>Plan / Tier</Label>
+              <Input className="mt-1" value={newCompany.plan_id} onChange={(e) => updateNewCompany({ plan_id: e.target.value })} placeholder="corporate-monthly" />
+            </div>
+            <div>
+              <Label>Purchased Seat Limit (Max Seats)</Label>
+              <Input type="number" min={1} className="mt-1" value={newCompany.seat_limit} onChange={(e) => updateNewCompany({ seat_limit: Number(e.target.value) || 1 })} />
+            </div>
+            <div className="sm:col-span-2">
+              <Label>Address / Location</Label>
+              <Textarea className="mt-1" rows={2} value={newCompany.address} onChange={(e) => updateNewCompany({ address: e.target.value })} />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" disabled={creatingCompany} onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button disabled={creatingCompany || !newCompany.name.trim()} onClick={() => void createCompany()} className="gradient-primary border-0 text-primary-foreground">
+              {creatingCompany ? "Creating…" : "Create Company"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={addOpen} onOpenChange={(open) => { if (!addBusy) setAddOpen(open); }}>
+        <DialogContent className="max-w-sm max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add employee</DialogTitle>
+            <DialogDescription>Creates a staff account in {selectedCompany?.name ?? "this company"} within its purchased seats.</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Full name</Label>
+              <Input className="mt-1" value={employeeForm.full_name} onChange={(e) => updateEmployeeForm({ full_name: e.target.value })} />
+            </div>
+            <div>
+              <Label>Email</Label>
+              <Input type="email" className="mt-1" value={employeeForm.email} onChange={(e) => updateEmployeeForm({ email: e.target.value })} />
+            </div>
+            <div className="col-span-2">
+              <Label>SGC / Employee number</Label>
+              <Input className="mt-1" value={employeeForm.sgc_id} onChange={(e) => updateEmployeeForm({ sgc_id: e.target.value })} />
+            </div>
+            <div className="col-span-2">
+              <Label>Mobile</Label>
+              <Input type="tel" className="mt-1" value={employeeForm.mobile} onChange={(e) => updateEmployeeForm({ mobile: e.target.value })} />
+            </div>
+            <div>
+              <Label>Department</Label>
+              <Select value={employeeForm.department || undefined} onValueChange={(value) => updateEmployeeForm({ department: value })}>
+                <SelectTrigger className="mt-1"><SelectValue placeholder="Select department" /></SelectTrigger>
+                <SelectContent>
+                  {departments.map((dept) => <SelectItem key={dept.id} value={dept.name}>{dept.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Password</Label>
+              <Input type="password" className="mt-1" minLength={8} value={employeeForm.password} onChange={(e) => updateEmployeeForm({ password: e.target.value })} />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" disabled={addBusy} onClick={() => setAddOpen(false)}>Cancel</Button>
+            <Button
+              disabled={addBusy || !employeeForm.full_name.trim() || !employeeForm.email.trim() || employeeForm.password.length < 8 || !employeeForm.sgc_id.trim() || !employeeForm.department}
+              onClick={() => void createEmployee()}
+              className="gradient-primary border-0 text-primary-foreground"
+            >
+              {addBusy ? "Adding…" : "Add employee"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!ruleTarget} onOpenChange={(open) => { if (!open && !ruleBusy) setRuleTarget(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Duty & auto-lunch override</DialogTitle>
+            <DialogDescription>{ruleTarget?.full_name} · overrides company and department defaults for this user.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label>Duty Start</Label>
+              <Input type="time" className="mt-1" value={ruleForm.duty_start} onChange={(e) => setRuleForm((f) => ({ ...f, duty_start: e.target.value }))} />
+            </div>
+            <div>
+              <Label>Duty End</Label>
+              <Input type="time" className="mt-1" value={ruleForm.duty_end} onChange={(e) => setRuleForm((f) => ({ ...f, duty_end: e.target.value }))} />
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-border/60 bg-background/40 px-3 py-2 sm:col-span-2">
+              <Label htmlFor="rule-auto-lunch">Auto-Lunch Break</Label>
+              <Switch id="rule-auto-lunch" checked={ruleForm.auto_lunch_enabled} onCheckedChange={(checked) => setRuleForm((f) => ({ ...f, auto_lunch_enabled: checked }))} />
+            </div>
+            <div>
+              <Label>Max Daily Break Minutes</Label>
+              <Input type="number" min={0} className="mt-1" value={ruleForm.max_daily_break_minutes} onChange={(e) => setRuleForm((f) => ({ ...f, max_daily_break_minutes: Number(e.target.value) || 0 }))} />
+            </div>
+            <div>
+              <Label>Max Concurrent Out</Label>
+              <Input type="number" min={0} className="mt-1" value={ruleForm.max_concurrent_out} onChange={(e) => setRuleForm((f) => ({ ...f, max_concurrent_out: Number(e.target.value) || 0 }))} />
+            </div>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <Button variant="outline" disabled={ruleBusy} onClick={() => setRuleTarget(null)}>Cancel</Button>
+            <Button variant="destructive" disabled={ruleBusy} onClick={() => void clearRule()}>Clear Override</Button>
+            <Button disabled={ruleBusy} onClick={() => void saveRule()} className="gradient-primary border-0 text-primary-foreground">
+              {ruleBusy ? "Saving…" : "Save Override"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={leaveOpen} onOpenChange={(open) => { if (!leaveBusy) setLeaveOpen(open); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add leave / short-permission request</DialogTitle>
+            <DialogDescription>Creates a pending request for an employee in {selectedCompany?.name ?? "this company"}.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label>Employee</Label>
+              <Select value={leaveForm.user_id || undefined} onValueChange={(value) => setLeaveForm((f) => ({ ...f, user_id: value }))}>
+                <SelectTrigger className="mt-1"><SelectValue placeholder="Select employee" /></SelectTrigger>
+                <SelectContent>
+                  {employees.map((employee) => <SelectItem key={employee.id} value={employee.id}>{employee.full_name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Type</Label>
+              <Select value={leaveForm.request_type} onValueChange={(value) => setLeaveForm((f) => ({ ...f, request_type: value }))}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="leave">Leave</SelectItem>
+                  <SelectItem value="short_permission">Short Permission</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Start</Label>
+              <Input type="datetime-local" className="mt-1" value={leaveForm.start_at} onChange={(e) => setLeaveForm((f) => ({ ...f, start_at: e.target.value }))} />
+            </div>
+            <div>
+              <Label>End</Label>
+              <Input type="datetime-local" className="mt-1" value={leaveForm.end_at} onChange={(e) => setLeaveForm((f) => ({ ...f, end_at: e.target.value }))} />
+            </div>
+            <div className="sm:col-span-2">
+              <Label>Reason</Label>
+              <Textarea className="mt-1" rows={2} value={leaveForm.reason} onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))} />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" disabled={leaveBusy} onClick={() => setLeaveOpen(false)}>Cancel</Button>
+            <Button disabled={leaveBusy || !leaveForm.user_id || !leaveForm.start_at || !leaveForm.end_at} onClick={() => void createLeaveRequest()} className="gradient-primary border-0 text-primary-foreground">
+              {leaveBusy ? "Adding…" : "Add Request"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+
+  return (
+    <div className="space-y-5">
+      {header}
+      {dialog}
+
+      {companiesQuery.isError && <p className="text-destructive">Unable to load companies.</p>}
+
+      {isAllView ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {(companiesQuery.data ?? []).map((company) => {
+            const companyUsed = allUsageQuery.data?.[company.id] ?? 0;
+            const companyLimit = Math.max(1, company.seat_limit ?? 1);
+            return (
+              <Card key={company.id} className="glass rounded-xl border-border/60">
+                <CardHeader className="pb-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <CardTitle className="text-base break-words">{company.name}</CardTitle>
+                      <p className="text-xs text-muted-foreground break-all">{company.company_code || "No company code"}</p>
+                    </div>
+                    <Badge variant={company.status === "active" ? "secondary" : "outline"} className="capitalize shrink-0">{company.status}</Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <p className="text-muted-foreground">Seats used: <span className="font-medium text-foreground">{companyUsed} / {companyLimit}</span></p>
+                  <p className="text-xs text-muted-foreground break-all">{company.contact_email || "No contact email"}{company.contact_phone ? ` · ${company.contact_phone}` : ""}</p>
+                  <Button size="sm" variant="outline" onClick={() => { setSelectedCompanyId(company.id); setActiveTab("overview"); }}>
+                    <Building2 className="h-4 w-4 mr-1.5" />Manage company
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
+          {!companiesQuery.isPending && !(companiesQuery.data ?? []).length && (
+            <Card className="glass rounded-xl sm:col-span-2 xl:col-span-3">
+              <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                No companies yet. Use “Create New Company” to add the first one.
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      ) : !selectedCompanyId || companyQuery.isPending ? (
+        <p className="p-4 text-muted-foreground">Loading company portal…</p>
+      ) : !selectedCompany ? (
+        <Card className="glass rounded-xl"><CardContent className="p-6 text-destructive">Unable to load the selected company.</CardContent></Card>
+      ) : (
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+          <TabsList className="glass h-auto w-full flex-wrap justify-start gap-1 rounded-xl p-1 sm:w-fit">
+            <TabsTrigger value="overview">Overview & Details</TabsTrigger>
+            <TabsTrigger value="departments">Departments</TabsTrigger>
+            <TabsTrigger value="team">Team & Access</TabsTrigger>
+            <TabsTrigger value="leave">Leave & Permissions</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview" className="mt-0">
+            <Card className="glass rounded-xl border-border/60">
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="text-lg">{selectedCompany.name} · Overview & Details</CardTitle>
+                  <Badge variant={selectedCompany.status === "active" ? "secondary" : "outline"} className="capitalize">{selectedCompany.status}</Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <Label>Company Name</Label>
+                    <Input className="mt-1" value={companyForm.name} onChange={(e) => updateCompanyForm({ name: e.target.value })} />
+                  </div>
+                  <div>
+                    <Label>Company Code / Slug</Label>
+                    <Input className="mt-1" value={companyForm.company_code} onChange={(e) => updateCompanyForm({ company_code: e.target.value })} placeholder="acme-qatar" />
+                  </div>
+                  <div>
+                    <Label>Subscription Status</Label>
+                    <Select value={companyForm.status} onValueChange={(value) => updateCompanyForm({ status: value })}>
+                      <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {statusOptions.map((status) => <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Contact Email</Label>
+                    <Input type="email" className="mt-1" value={companyForm.contact_email} onChange={(e) => updateCompanyForm({ contact_email: e.target.value })} />
+                  </div>
+                  <div>
+                    <Label>Contact Phone</Label>
+                    <Input type="tel" className="mt-1" value={companyForm.contact_phone} onChange={(e) => updateCompanyForm({ contact_phone: e.target.value })} />
+                  </div>
+                  <div>
+                    <Label>Plan / Tier</Label>
+                    <Input className="mt-1" value={companyForm.plan_id} onChange={(e) => updateCompanyForm({ plan_id: e.target.value })} placeholder="corporate-monthly" />
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <Label>Address / Location</Label>
+                    <Textarea className="mt-1" rows={2} value={companyForm.address} onChange={(e) => updateCompanyForm({ address: e.target.value })} />
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/60 bg-background/40 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium">Plan / Seat Limit</p>
+                      <p className="text-xs text-muted-foreground">Used {used} / {seatLimit} Seats · {Math.max(0, seatLimit - used)} available</p>
+                    </div>
+                    <Badge variant={used >= seatLimit ? "destructive" : "secondary"}>{used >= seatLimit ? "Seat limit reached" : "Seats available"}</Badge>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                    <div className="h-full rounded-full gradient-primary" style={{ width: `${seatPercent}%` }} />
+                  </div>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="w-44">
+                      <Label>Purchased Seat Limit (Max Seats)</Label>
+                      <Input type="number" min={1} className="mt-1" value={companyForm.seat_limit} onChange={(e) => updateCompanyForm({ seat_limit: Number(e.target.value) || 1 })} />
+                    </div>
+                    <div className="min-w-[220px] flex-1">
+                      <Label>Assigned Corporate Admin</Label>
+                      <Select
+                        value={selectedCompany.manager_user_id ?? "none"}
+                        onValueChange={(value) => void assignCorporateAdmin(value === "none" ? null : value)}
+                        disabled={roleBusyId !== null || employees.length === 0}
+                      >
+                        <SelectTrigger className="mt-1"><SelectValue placeholder="Select team member" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Unassigned</SelectItem>
+                          {employees.map((employee) => (
+                            <SelectItem key={employee.id} value={employee.id}>
+                              {employee.full_name}{employee.email ? ` · ${employee.email}` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {employees.length === 0 && <p className="mt-1 text-xs text-muted-foreground">Add a team member first to assign a Corporate Admin.</p>}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/60 bg-background/40 p-3 space-y-3">
+                  <p className="text-sm font-medium">Company-Wide Defaults</p>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <Label>Default Duty Start</Label>
+                      <Input type="time" className="mt-1" value={companyForm.default_duty_start} onChange={(e) => updateCompanyForm({ default_duty_start: e.target.value })} />
+                    </div>
+                    <div>
+                      <Label>Default Duty End</Label>
+                      <Input type="time" className="mt-1" value={companyForm.default_duty_end} onChange={(e) => updateCompanyForm({ default_duty_end: e.target.value })} />
+                    </div>
+                    <div>
+                      <Label>Lunch Minutes</Label>
+                      <Input type="number" min={0} className="mt-1" value={companyForm.default_lunch_minutes} onChange={(e) => updateCompanyForm({ default_lunch_minutes: Number(e.target.value) || 0 })} />
+                    </div>
+                    <div>
+                      <Label>Max Daily Break Minutes</Label>
+                      <Input type="number" min={0} className="mt-1" value={companyForm.default_max_daily_break_minutes} onChange={(e) => updateCompanyForm({ default_max_daily_break_minutes: Number(e.target.value) || 0 })} />
+                    </div>
+                    <div>
+                      <Label>Max Concurrent Out</Label>
+                      <Input type="number" min={0} className="mt-1" value={companyForm.default_max_concurrent_out} onChange={(e) => updateCompanyForm({ default_max_concurrent_out: Number(e.target.value) || 0 })} />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 sm:col-span-2 lg:col-span-3">
+                      <div>
+                        <Label htmlFor="company-default-auto-lunch">Auto-Lunch Break</Label>
+                        <p className="text-xs text-muted-foreground">{companyForm.default_auto_lunch ? "ON" : "OFF"}</p>
+                      </div>
+                      <Switch id="company-default-auto-lunch" checked={companyForm.default_auto_lunch} onCheckedChange={(checked) => updateCompanyForm({ default_auto_lunch: checked })} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <Button onClick={() => void saveCompany()} disabled={savingCompany} className="gradient-primary border-0 text-primary-foreground">
+                    {savingCompany ? "Saving…" : "Save Company Details"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="departments" className="mt-0">
+            <Card className="glass rounded-xl border-border/60">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Departments · {selectedCompany.name}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex gap-2">
+                  <Input value={newDept} onChange={(e) => setNewDept(e.target.value)} placeholder="New department name" className="flex-1" />
+                  <Button onClick={() => void createDept()} disabled={deptBusy || !newDept.trim()} className="gradient-primary border-0 text-primary-foreground">
+                    {deptBusy ? "Adding…" : <><Plus className="h-4 w-4 mr-2" />Add</>}
+                  </Button>
+                </div>
+                <div className="space-y-2">
+                  {departments.map((dept) => {
+                    const isEditing = editingDept?.id === dept.id;
+                    return (
+                      <div key={dept.id} className="flex items-center justify-between gap-2 px-2 py-2 rounded-xl border border-transparent hover:border-border/60 hover:bg-accent/40">
+                        {isEditing && editingDept ? (
+                          <Input
+                            value={editingDept.name}
+                            onChange={(e) => setEditingDept({ id: editingDept.id, name: e.target.value })}
+                            className="flex-1 text-sm"
+                            onBlur={() => void saveDept()}
+                          />
+                        ) : (
+                          <span className="flex-1 truncate">{dept.name}</span>
+                        )}
+                        <div className="flex gap-1">
+                          <Button size="icon" variant="ghost" onClick={() => setEditingDept(isEditing ? null : { id: dept.id, name: dept.name })}>
+                            <span className="sr-only">{isEditing ? "Cancel" : "Rename"}</span>
+                            {isEditing ? <ArrowLeft className="h-4 w-4" /> : <span className="h-4 w-4">✎</span>}
+                          </Button>
+                          <Button size="icon" variant="outline" onClick={() => void deleteDept(dept)} className="text-destructive">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {departments.length === 0 && <p className="text-sm text-muted-foreground">No company departments yet.</p>}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="team" className="mt-0">
+            <Card className="glass rounded-xl border-border/60">
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="text-lg">Team & Access · {selectedCompany.name}</CardTitle>
+                  <Button size="sm" onClick={() => setAddOpen(true)} disabled={addBusy || departments.length === 0} className="gradient-primary border-0 text-primary-foreground">
+                    <Plus className="h-4 w-4 mr-2" />Add employee
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">Used {used} of {seatLimit} seats · {departments.length === 0 ? "Create a department before adding employees." : "Manage roles, departments, status, and per-user duty overrides."}</p>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto rounded-xl border border-border/60">
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2 font-medium">Employee</th>
+                        <th className="px-3 py-2 font-medium">Department</th>
+                        <th className="px-3 py-2 font-medium">Role</th>
+                        <th className="px-3 py-2 font-medium">Status</th>
+                        <th className="px-3 py-2 font-medium">Rules</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {employees.map((employee) => {
+                        const roles = roleMap?.get(employee.id) ?? [];
+                        const isGlobalAdmin = roles.includes("admin");
+                        const isManager = selectedCompany.manager_user_id === employee.id;
+                        const selectedRole = isGlobalAdmin ? "admin" : isManager || roles.includes("company_admin") ? "company_admin" : roles.includes("supervisor") ? "supervisor" : "staff";
+                        const hasRule = userRules.some((rule) => rule.user_id === employee.id);
+                        const departmentValue = employee.department ?? "unassigned";
+                        const departmentOptions = employee.department && !departments.some((dept) => dept.name === employee.department)
+                          ? [...departments.map((dept) => dept.name), employee.department]
+                          : departments.map((dept) => dept.name);
+                        return (
+                          <tr key={employee.id} className="border-t border-border/60 align-top">
+                            <td className="px-3 py-3">
+                              <p className="font-medium break-words">{employee.full_name}</p>
+                              <p className="text-xs text-muted-foreground break-all">{employee.email}</p>
+                            </td>
+                            <td className="px-3 py-3 min-w-[170px]">
+                              <Select value={departmentValue} onValueChange={(value) => void updateEmployeeDepartment(employee, value)}>
+                                <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                                  {departmentOptions.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            </td>
+                            <td className="px-3 py-3 min-w-[190px]">
+                              {isGlobalAdmin ? (
+                                <Badge variant="outline">{roleLabel("admin")}</Badge>
+                              ) : (
+                                <Select
+                                  value={selectedRole}
+                                  onValueChange={(value) => void setEmployeeRole(employee, value as "company_admin" | "supervisor" | "staff")}
+                                  disabled={roleBusyId !== null}
+                                >
+                                  <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="company_admin">Corporate Admin</SelectItem>
+                                    <SelectItem value="supervisor">Department Supervisor</SelectItem>
+                                    <SelectItem value="staff">Staff</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              )}
+                            </td>
+                            <td className="px-3 py-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant={employee.status === "approved" ? "default" : "secondary"} className="capitalize">{employee.status}</Badge>
+                                <Button size="sm" variant="outline" onClick={() => void toggleEmployeeActive(employee)}>
+                                  {employee.status === "approved" ? "Deactivate" : "Approve"}
+                                </Button>
+                              </div>
+                            </td>
+                            <td className="px-3 py-3">
+                              <Button size="sm" variant="outline" onClick={() => openRules(employee)}>
+                                {hasRule ? "Edit override" : "Set override"}
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {employees.length === 0 && (
+                        <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">No employees in this company yet.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="leave" className="mt-0">
+            <Card className="glass rounded-xl border-border/60">
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="text-lg">Leave & Permissions · {selectedCompany.name}</CardTitle>
+                  <Button size="sm" onClick={() => setLeaveOpen(true)} disabled={employees.length === 0} className="gradient-primary border-0 text-primary-foreground">
+                    <Plus className="h-4 w-4 mr-2" />Add request
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">View and approve or reject pending leave and short-permission requests for this company.</p>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto rounded-xl border border-border/60">
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2 font-medium">Employee</th>
+                        <th className="px-3 py-2 font-medium">Type</th>
+                        <th className="px-3 py-2 font-medium">Window</th>
+                        <th className="px-3 py-2 font-medium">Reason</th>
+                        <th className="px-3 py-2 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {leaveRequests.map((request) => (
+                        <tr key={request.id} className="border-t border-border/60 align-top">
+                          <td className="px-3 py-3 font-medium break-words">{employeeNameById.get(request.user_id) ?? "Unknown employee"}</td>
+                          <td className="px-3 py-3 capitalize">{request.request_type === "short_permission" ? "Short Permission" : "Leave"}</td>
+                          <td className="px-3 py-3 text-xs text-muted-foreground">
+                            <p>{formatDateTime(request.start_at)}</p>
+                            <p>→ {formatDateTime(request.end_at)}</p>
+                          </td>
+                          <td className="px-3 py-3 max-w-[260px] break-words">{request.reason || "—"}</td>
+                          <td className="px-3 py-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge variant={request.status === "approved" ? "default" : request.status === "rejected" ? "destructive" : "secondary"} className="capitalize">{request.status}</Badge>
+                              {request.status === "pending" && <>
+                                <Button size="sm" onClick={() => void reviewLeave(request.id, "approved")}>Approve</Button>
+                                <Button size="sm" variant="outline" onClick={() => void reviewLeave(request.id, "rejected")}>Reject</Button>
+                              </>}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {leaveRequests.length === 0 && (
+                        <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">No leave or short-permission requests for this company.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      )}
     </div>
   );
 }

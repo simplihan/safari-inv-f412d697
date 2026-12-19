@@ -135,8 +135,17 @@ export type Database = {
       }
       companies: {
         Row: {
+          address: string | null
+          company_code: string | null
           contact_email: string | null
+          contact_phone: string | null
           created_at: string
+          default_auto_lunch: boolean
+          default_duty_end: string
+          default_duty_start: string
+          default_lunch_minutes: number
+          default_max_concurrent_out: number
+          default_max_daily_break_minutes: number
           expires_at: string | null
           id: string
           manager_user_id: string | null
@@ -150,8 +159,17 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          address?: string | null
+          company_code?: string | null
           contact_email?: string | null
+          contact_phone?: string | null
           created_at?: string
+          default_auto_lunch?: boolean
+          default_duty_end?: string
+          default_duty_start?: string
+          default_lunch_minutes?: number
+          default_max_concurrent_out?: number
+          default_max_daily_break_minutes?: number
           expires_at?: string | null
           id?: string
           manager_user_id?: string | null
@@ -164,8 +182,17 @@ export type Database = {
           whatsapp_no?: string | null
         }
         Update: {
+          address?: string | null
+          company_code?: string | null
           contact_email?: string | null
+          contact_phone?: string | null
           created_at?: string
+          default_auto_lunch?: boolean
+          default_duty_end?: string
+          default_duty_start?: string
+          default_lunch_minutes?: number
+          default_max_concurrent_out?: number
+          default_max_daily_break_minutes?: number
           expires_at?: string | null
           id?: string
           manager_user_id?: string | null
@@ -198,6 +225,43 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+        }
+        Relationships: []
+      }
+      company_user_rules: {
+        Row: {
+          auto_lunch_enabled: boolean
+          company_id: string
+          duty_end: string
+          duty_start: string
+          id: string
+          max_concurrent_out: number
+          max_daily_break_minutes: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auto_lunch_enabled?: boolean
+          company_id: string
+          duty_end?: string
+          duty_start?: string
+          id?: string
+          max_concurrent_out?: number
+          max_daily_break_minutes?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auto_lunch_enabled?: boolean
+          company_id?: string
+          duty_end?: string
+          duty_start?: string
+          id?: string
+          max_concurrent_out?: number
+          max_daily_break_minutes?: number
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -534,6 +598,49 @@ export type Database = {
           id?: string
           name?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      leave_requests: {
+        Row: {
+          company_id: string
+          created_at: string
+          end_at: string
+          id: string
+          reason: string | null
+          request_type: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          start_at: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          end_at: string
+          id?: string
+          reason?: string | null
+          request_type?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          start_at: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          end_at?: string
+          id?: string
+          reason?: string | null
+          request_type?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          start_at?: string
+          status?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1404,7 +1511,7 @@ export type Database = {
         | "send_notifications"
         | "manage_chat_settings"
         | "cross_department"
-      app_role: "admin" | "manager" | "staff" | "supervisor"
+      app_role: "admin" | "company_admin" | "manager" | "staff" | "supervisor"
       break_reason:
         | "Break"
         | "Lunch"
@@ -1553,7 +1660,7 @@ export const Constants = {
         "manage_chat_settings",
         "cross_department",
       ],
-      app_role: ["admin", "manager", "staff", "supervisor"],
+      app_role: ["admin", "company_admin", "manager", "staff", "supervisor"],
       break_reason: [
         "Break",
         "Lunch",
