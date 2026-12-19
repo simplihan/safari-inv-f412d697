@@ -34,6 +34,12 @@ export async function previewCoupon(planId: string, code: string): Promise<Coupo
   const parsed = z.object({ original: z.number(), discount: z.number(), total: z.number(), code: z.string().optional() }).parse(data);
   return parsed;
 }
+export async function validateCoupon(code: string, planAmount: number): Promise<CouponQuote> {
+  const { data, error } = await supabase.rpc("validate_coupon_code", { _code: code, _plan_amount: planAmount });
+  if (error) throw new Error(error.message);
+  const parsed = z.object({ original: z.number(), discount: z.number(), total: z.number(), code: z.string().optional() }).parse(data);
+  return parsed;
+}
 export const planSchema = z.object({
   name: z.string().trim().min(1).max(100), description: z.string().trim().max(1000),
   price_qar: z.coerce.number().positive().max(9999999999.99).multipleOf(0.01),

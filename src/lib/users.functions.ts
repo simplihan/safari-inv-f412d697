@@ -9,6 +9,7 @@ const CreateInput = z.object({
   full_name: z.string().min(1).max(120),
   sgc_id: z.string().min(1).max(40),
   mobile: z.string().max(40).optional().nullable(),
+  gender: z.enum(["Male", "Female", "Other"]).optional().nullable(),
   department: z.string().min(1).max(120),
   role: z.enum(["admin", "manager", "supervisor", "staff"]).default("staff"),
   status: z.enum(["pending", "approved", "rejected"]).default("approved"),
@@ -24,9 +25,43 @@ export const adminCreateUser = createServerFn({ method: "POST" })
     const { data: roleRows } = await supabase.from("user_roles").select("role").eq("user_id", userId);
     const callerRoles = ((roleRows ?? []) as { role: string }[]).map((r) => r.role);
     if (!callerRoles.includes("admin")) {
+      const isCompanyAdmin = callerRoles.includes("company_admin");
       const { data: callerProfile } = await supabase
-        .from("profiles").select("status").eq("id", userId).maybeSingle();
+        .from("profiles").select("status, company_id").eq("id", userId).maybeSingle();
       if (callerProfile?.status !== "approved") throw new Error("Forbidden: approved account required");
+      if (isCompanyAdmin) {
+        if (!callerProfile.company_id) throw new Error("Your corporate account has no company assigned.");
+        const [{ data: isAuthorized }, { data: company }, { data: usedSeats }] = await Promise.all([
+          supabase.rpc("is_company_admin" as any, { _user_id: userId }),
+          supabase.from("companies").select("seat_limit, status, expires_at").eq("id", callerProfile.company_id).maybeSingle(),
+          supabase.rpc("company_seat_usage" as any, { _company_id: callerProfile.company_id }),
+        ]);
+        if (isAuthorized !== true || !company || company.status !== "active" || (company.expires_at && Date.parse(company.expires_at) <= Date.now())) {
+          throw new Error("Your company plan is not active.");
+        }
+        if (Number(usedSeats ?? 0) >= company.seat_limit) {
+          throw new Error(`Company seat limit reached (${usedSeats} of ${company.seat_limit}). Ask an admin to increase seats.`);
+        }
+        if (data.role !== "staff") throw new Error("Corporate managers can create staff accounts only.");
+        if (!data.department) throw new Error("Choose a department assigned to your account.");
+        // Scoped to the caller's company; company membership is never accepted from the browser.
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
+          email: data.email, password: data.password, email_confirm: true,
+          user_metadata: { full_name: data.full_name, sgc_id: data.sgc_id, mobile: data.mobile ?? null, department: data.department, gender: data.gender ?? null },
+        });
+        if (error || !created.user) throw new Error(error?.message ?? "Failed to create user");
+        const { error: profileError } = await supabaseAdmin.from("profiles").update({
+          full_name: data.full_name, sgc_id: data.sgc_id, mobile: data.mobile ?? null,
+          department: data.department, gender: data.gender ?? null, company_id: callerProfile.company_id,
+          status: data.status,
+        }).eq("id", created.user.id);
+        if (profileError) {
+          await supabaseAdmin.auth.admin.deleteUser(created.user.id);
+          throw new Error(profileError.message.includes("seat limit") ? profileError.message : "Could not add user to the company. Check seat availability and retry.");
+        }
+        return { id: created.user.id };
+      }
       if (data.role !== "staff") {
         throw new Error("Forbidden: only an admin can create supervisor, manager or admin accounts");
       }
@@ -74,6 +109,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
         sgc_id: data.sgc_id,
         mobile: data.mobile ?? null,
         department: data.department,
+        gender: data.gender ?? null,
       },
     });
     if (error || !created.user) throw new Error(error?.message ?? "Failed to create user");
@@ -86,6 +122,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       sgc_id: data.sgc_id,
       mobile: data.mobile ?? null,
       department: data.department,
+      gender: data.gender ?? null,
       status: data.status,
     }).eq("id", uid);
 
@@ -398,4 +435,55 @@ export const deleteOwnAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     return permanentlyDeleteAccount(context.supabase, context.userId, context.userId);
+  });
+
+async function requireCompanyAdmin(supabase: any, userId: string) {
+  const { data: isAuthorized } = await supabase.rpc("is_company_admin", { _user_id: userId });
+  if (isAuthorized !== true) throw new Error("Forbidden: corporate admin account required");
+}
+
+export const companySetUserRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({ user_id: z.string().uuid(), role: z.enum(["staff", "manager"]) }).parse(data)
+  )
+  .handler(async ({ data, context }) => {
+    await requireCompanyAdmin(context.supabase, context.userId);
+    const { data: callerProfile } = await context.supabase.from("profiles").select("company_id").eq("id", context.userId).maybeSingle();
+    if (!callerProfile?.company_id) throw new Error("Your corporate account has no company assigned.");
+    const { data: targetProfile } = await context.supabase.from("profiles").select("company_id").eq("id", data.user_id).maybeSingle();
+    if (!targetProfile || targetProfile.company_id !== callerProfile.company_id) throw new Error("Forbidden: target user is not in your company.");
+    // Company admins cannot create or demote another company admin; keep staff/manager scoped.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: targetRoles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", data.user_id);
+    const roles = ((targetRoles ?? []) as { role: string }[]).map((r) => r.role);
+    if (roles.includes("admin")) throw new Error("Forbidden: cannot modify an admin account");
+    const next = data.role === "manager" ? ["manager"] : [];
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", data.user_id);
+    if (next.length) {
+      const { error } = await supabaseAdmin.from("user_roles").insert({ user_id: data.user_id, role: "manager" });
+      if (error) throw new Error(error.message);
+    }
+    return { ok: true };
+  });
+
+export const companySetUserActive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({ user_id: z.string().uuid(), active: z.boolean() }).parse(data)
+  )
+  .handler(async ({ data, context }) => {
+    await requireCompanyAdmin(context.supabase, context.userId);
+    const { data: callerProfile } = await context.supabase.from("profiles").select("company_id").eq("id", context.userId).maybeSingle();
+    if (!callerProfile?.company_id) throw new Error("Your corporate account has no company assigned.");
+    const { data: targetProfile } = await context.supabase.from("profiles").select("company_id").eq("id", data.user_id).maybeSingle();
+    if (!targetProfile || targetProfile.company_id !== callerProfile.company_id) throw new Error("Forbidden: target user is not in your company.");
+    if (data.user_id === context.userId) throw new Error("Forbidden: you cannot change your own account status");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: targetRoles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", data.user_id);
+    const roles = ((targetRoles ?? []) as { role: string }[]).map((r) => r.role);
+    if (roles.includes("admin")) throw new Error("Forbidden: cannot modify an admin account");
+    const { error } = await supabaseAdmin.from("profiles").update({ status: data.active ? "approved" : "rejected" }).eq("id", data.user_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });

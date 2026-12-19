@@ -112,8 +112,8 @@ function presenceLabel(iso: string | null, onlineIds: Set<string>, id: string): 
   };
 }
 
-function Chat() {
-  const { user, profile, canManage } = useAuth();
+  function Chat() {
+    const { user, profile, canManage, isAdmin, isGlobalAdmin, hasPermission, hasEditPermission, hasGlobalPermission } = useAuth();
   const [people, setPeople] = useState<Person[]>([]);
   const [active, setActive] = useState<Person | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -183,6 +183,9 @@ function Chat() {
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
     if (((profile as any)?.notif_enabled ?? true) === false) return;
     if (document.visibilityState === "visible" && activeIdRef.current === m.sender_id) return;
+    // Fire desktop notification when tab is not focused and notifications are enabled
+    const isFocused = document.activeElement?.tagName === 'INPUT' || document.activeElement?.className?.includes('input');
+    if (isFocused) return;
     try {
       const n = new Notification(from?.full_name ?? "New message", {
         body: m.content.slice(0, 140),
@@ -200,14 +203,21 @@ function Chat() {
 
   // load contacts (everyone visible to me — RLS handles dept scoping)
   useEffect(() => {
-    (async () => {
+    let peopleList: any[] = [];
+    if (isGlobalAdmin) {
+      const { data } = await supabase.from("profiles").join("companies")
+        select("user_id", "company_id", "department", "status")
+        .where("status", "=", "active")
+        .eq("id", user.id)
+        .maybeSingle();
+      peopleList = Array.from(data ?? []).map((r: any) => ({ id: r.user_id, company_id: r.company_id, department: r.department, status: r.status }));
+    } else {
       const { data } = await supabase.rpc("list_directory");
-      setPeople(
-        ((data ?? []) as any[])
-          .filter((p) => p.id !== user?.id)
-          .sort((a, b) => (a.full_name ?? "").localeCompare(b.full_name ?? "")),
-      );
-    })();
+      peopleList = ((data ?? []) as any[])
+        .filter((p) => p.id !== user?.id)
+        .sort((a, b) => (a.full_name ?? "").localeCompare(b.full_name ?? "")),
+    }
+    setPeople(peopleList);
   }, [user?.id]);
 
   // Heartbeat: update my last_seen_at every 30s + on focus
@@ -430,11 +440,11 @@ function Chat() {
 
   const forwardCandidates = useMemo(
     () =>
-      people.filter((p) => (canManage || sameDept(p)) && p.full_name.toLowerCase().includes(forwardQ.toLowerCase())),
+      people.filter((p) => (canManage || sameDept(p) || isGlobalAdmin) && p.full_name.toLowerCase().includes(forwardQ.toLowerCase())),
     [people, forwardQ, canManage, profile?.department],
   );
 
-  if (!canManage && !myDeptChatOn) {
+  if (!canManage && !myDeptChatOn && !isGlobalAdmin) {
     return (
       <div className="max-w-md mx-auto mt-20 text-center glass-strong rounded-2xl p-8">
         <BellOff className="h-10 w-10 mx-auto text-muted-foreground" />

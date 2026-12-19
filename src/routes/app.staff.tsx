@@ -265,6 +265,7 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
         status: user.status,
         email: user.email,
         birth_date: user.birth_date,
+        gender: user.gender ?? "",
       });
       setRoles(user.roles?.length ? user.roles : ["staff"]);
       setNewPwd("");
@@ -354,6 +355,13 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
           </div>
           <div><Label>Employee Number</Label><Input value={form.sgc_id ?? ""} onChange={(e) => setForm({ ...form, sgc_id: e.target.value })} /></div>
           <div>
+            <Label>Gender</Label>
+            <Select value={form.gender || "none"} onValueChange={(gender) => setForm({ ...form, gender: gender === "none" ? null : gender })}>
+              <SelectTrigger><SelectValue placeholder="Not specified" /></SelectTrigger>
+              <SelectContent><SelectItem value="none">Not specified</SelectItem><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
+            </Select>
+          </div>
+          <div>
             <Label>Department</Label>
             <Select value={form.department ?? ""} onValueChange={(v) => setForm({ ...form, department: v })}>
               <SelectTrigger><SelectValue placeholder="Pick…" /></SelectTrigger>
@@ -438,7 +446,7 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
   const [assignedDepartments, setAssignedDepartments] = useState<string[]>(primaryDepartment ? [primaryDepartment] : []);
   const [departmentScopeLoading, setDepartmentScopeLoading] = useState(!canAssignAnyDepartment);
   const [form, setForm] = useState({
-    full_name: "", email: "", password: "", sgc_id: "", mobile: "",
+    full_name: "", email: "", password: "", sgc_id: "", mobile: "", gender: "",
     department: "",
     role: "staff" as "admin" | "manager" | "supervisor" | "staff",
     status: "approved" as "approved" | "pending" | "rejected",
@@ -501,6 +509,13 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
           <div><Label>Full name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
           <div><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
           <div><Label>Employee Number</Label><Input value={form.sgc_id} onChange={(e) => setForm({ ...form, sgc_id: e.target.value })} /></div>
+          <div>
+            <Label>Gender</Label>
+            <Select value={form.gender || "none"} onValueChange={(gender) => setForm((current) => ({ ...current, gender: gender === "none" ? "" : gender }))}>
+              <SelectTrigger><SelectValue placeholder="Not specified" /></SelectTrigger>
+              <SelectContent><SelectItem value="none">Not specified</SelectItem><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
+            </Select>
+          </div>
           <div><Label>Mobile</Label><Input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} /></div>
           <div><Label>Initial password</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="8+ characters" /></div>
           <div>

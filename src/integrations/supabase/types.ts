@@ -133,6 +133,74 @@ export type Database = {
         }
         Relationships: []
       }
+      companies: {
+        Row: {
+          contact_email: string | null
+          created_at: string
+          expires_at: string | null
+          id: string
+          manager_user_id: string | null
+          name: string
+          plan_id: string | null
+          seat_limit: number
+          status: string
+          stripe_payment_intent: string | null
+          stripe_session_id: string | null
+          whatsapp_no: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          contact_email?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          manager_user_id?: string | null
+          name: string
+          plan_id?: string | null
+          seat_limit?: number
+          status?: string
+          stripe_payment_intent?: string | null
+          stripe_session_id?: string | null
+          whatsapp_no?: string | null
+        }
+        Update: {
+          contact_email?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          manager_user_id?: string | null
+          name?: string
+          plan_id?: string | null
+          seat_limit?: number
+          status?: string
+          stripe_payment_intent?: string | null
+          stripe_session_id?: string | null
+          whatsapp_no?: string | null
+        }
+        Relationships: []
+      }
+      company_departments: {
+        Row: {
+          company_id: string
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       coupons: {
         Row: {
           active: boolean
@@ -144,6 +212,7 @@ export type Database = {
           plan_ids: string[]
           starts_at: string | null
           usage_limit: number | null
+          used_count: number
           value: number
         }
         ComputedFields: never
@@ -209,6 +278,76 @@ export type Database = {
           status?: string
           updated_at?: string
           whatsapp?: string
+        }
+        Relationships: []
+      }
+      corporate_purchase_requests: {
+        Row: {
+          amount_qar: number
+          company_id: string | null
+          created_at: string
+          id: string
+          manager_email: string
+          manager_gender: string | null
+          manager_name: string
+          manager_whatsapp: string
+          payment_method_id: string | null
+          payment_method_name: string | null
+          payment_provider: string
+          plan_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          seat_count: number
+          status: string
+          stripe_payment_intent: string | null
+          stripe_session_id: string | null
+          transaction_id: string | null
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount_qar?: number
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          manager_email: string
+          manager_gender?: string | null
+          manager_name: string
+          manager_whatsapp: string
+          payment_method_id?: string | null
+          payment_method_name?: string | null
+          payment_provider?: string
+          plan_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          seat_count: number
+          status?: string
+          stripe_payment_intent?: string | null
+          stripe_session_id?: string | null
+          transaction_id?: string | null
+          unit_price: number
+        }
+        Update: {
+          amount_qar?: number
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          manager_email?: string
+          manager_gender?: string | null
+          manager_name?: string
+          manager_whatsapp?: string
+          payment_method_id?: string | null
+          payment_method_name?: string | null
+          payment_provider?: string
+          plan_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          seat_count?: number
+          status?: string
+          stripe_payment_intent?: string | null
+          stripe_session_id?: string | null
+          transaction_id?: string | null
+          unit_price?: number
         }
         Relationships: []
       }
@@ -715,10 +854,13 @@ export type Database = {
       profiles: {
         Row: {
           birth_date: string | null
+          company_id: string | null
+          coupon_code: string | null
           created_at: string
           department: string | null
           email: string
           full_name: string
+          gender: string | null
           id: string
           is_trial: boolean
           is_online: boolean
@@ -742,10 +884,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           birth_date?: string | null
-          created_at?: string
+          company_id?: string | null
+          coupon_code?: string | null
+          created_at?: string | null
           department?: string | null
           email: string
           full_name: string
+          gender?: string | null
           id: string
           is_trial?: boolean
           is_online?: boolean
@@ -768,10 +913,13 @@ export type Database = {
         }
         Update: {
           birth_date?: string | null
-          created_at?: string
+          company_id?: string | null
+          coupon_code?: string | null
+          created_at?: string | null
           department?: string | null
-          email?: string
-          full_name?: string
+          email?: string | null
+          full_name?: string | null
+          gender?: string | null
           id?: string
           is_trial?: boolean
           is_online?: boolean
@@ -1178,6 +1326,10 @@ export type Database = {
       }
       preview_coupon: {
         Args: { _code: string; _plan_id: string }
+        Returns: Json
+      }
+      validate_coupon_code: {
+        Args: { _code: string; _plan_amount: number }
         Returns: Json
       }
       registration_identity_taken: {

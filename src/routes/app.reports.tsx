@@ -198,7 +198,7 @@ function Reports() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `pulse-inv-${from}-to-${to}.csv`;
+    a.download = `break-pulse-${from}-to-${to}.csv`;
     a.click();
   };
 
@@ -221,7 +221,7 @@ function Reports() {
         ];
       }),
     });
-    doc.save(`pulse-inv-${from}-to-${to}.pdf`);
+    doc.save(`break-pulse-${from}-to-${to}.pdf`);
   };
 
   const exportXLSX = () => {

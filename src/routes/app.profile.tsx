@@ -97,6 +97,7 @@ function Profile() {
             <div><Label>Employee Number</Label><Input value={profile.sgc_id ?? ""} disabled /></div>
             <div><Label>Email</Label><Input value={profile.email} disabled /></div>
             <div><Label>Department</Label><Input value={profile.department ?? ""} disabled /></div>
+            <div><Label>Gender</Label><Input value={profile.gender ?? "Not specified"} disabled /></div>
             <div className="col-span-2"><Label>Mobile</Label><Input value={mobile} onChange={(e) => setMobile(e.target.value)} /></div>
           </div>
           <Button onClick={saveInfo} className="gradient-primary text-primary-foreground border-0">Save changes</Button>

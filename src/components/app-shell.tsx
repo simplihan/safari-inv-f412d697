@@ -22,12 +22,14 @@ import {
   CreditCard,
   Wallet,
   ChevronDown,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useEffect, useState, ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -51,6 +53,31 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [chatEnabled, setChatEnabled] = useState(true);
   const [unreadTotal, setUnreadTotal] = useState(0);
+  const [clockNow, setClockNow] = useState(Date.now());
+  const expiryQuery = useQuery({
+    queryKey: ["subscription-expiry-banner", user?.id],
+    enabled: !!user && !isAdmin,
+    queryFn: async () => {
+      const [subscription, trial] = await Promise.all([
+        supabase.from("user_subscriptions").select("plan_id, status, expires_at").eq("user_id", user!.id).maybeSingle(),
+        supabase.from("subscription_trials").select("expires_at").eq("user_id", user!.id).maybeSingle(),
+      ]);
+      if (subscription.error || trial.error) throw new Error("Unable to load subscription expiry.");
+      return { subscription: subscription.data, trial: trial.data };
+    },
+    refetchInterval: 60_000,
+  });
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const subscription = expiryQuery.data?.subscription;
+  const trialExpiry = expiryQuery.data?.trial?.expires_at;
+  const onTrial = subscription?.plan_id === "trial" || (!!trialExpiry && Date.parse(trialExpiry) > clockNow);
+  const planExpiry = onTrial ? trialExpiry ?? subscription?.expires_at : subscription?.expires_at;
+  const remainingMs = planExpiry ? Date.parse(planExpiry) - clockNow : null;
+  const showExpiryBanner = (onTrial || subscription?.status === "active") && remainingMs !== null && remainingMs > 0 && remainingMs <= 72 * 60 * 60 * 1000;
+  const countdown = remainingMs === null ? "" : `${String(Math.floor(remainingMs / 86_400_000)).padStart(2, "0")}d ${String(Math.floor((remainingMs % 86_400_000) / 3_600_000)).padStart(2, "0")}h ${String(Math.floor((remainingMs % 3_600_000) / 60_000)).padStart(2, "0")}m ${String(Math.floor((remainingMs % 60_000) / 1000)).padStart(2, "0")}s`;
 
   // App-wide presence heartbeat: keep last_seen_at fresh for any signed-in user
   useEffect(() => {
@@ -229,6 +256,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Menu className="h-5 w-5" />
           </Button>
           <span className="ml-2 font-semibold md:hidden">Break Pulse</span>
+          {showExpiryBanner && <div className="ml-2 mr-auto flex min-w-0 items-center gap-2 rounded-full border border-warning/60 bg-warning/15 px-2.5 py-1 text-[10px] font-bold text-foreground sm:text-xs">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+            <span className="truncate">{onTrial ? "TRIAL" : "PLAN"} EXPIRES IN: {countdown}</span>
+            <Button asChild size="sm" className="h-7 shrink-0 px-2 text-[10px] sm:text-xs"><Link to="/subscriptions">Renew</Link></Button>
+          </div>}
           <div className="ml-auto flex items-center gap-1">
             <RemindersBell />
             <NotificationsBell />

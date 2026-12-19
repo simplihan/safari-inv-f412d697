@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { supabase } from "@/integrations/supabase/client";
 import type { Session, User } from "@supabase/supabase-js";
 
-export type AppRole = "admin" | "manager" | "supervisor" | "staff";
+export type AppRole = "admin" | "company_admin" | "manager" | "supervisor" | "staff";
 export type UserStatus = "pending" | "approved" | "rejected";
 
 export type AppPermission =
@@ -35,6 +35,8 @@ export interface Profile {
   status: UserStatus;
   profile_image: string | null;
   birth_date?: string | null;
+  company_id?: string | null;
+  gender?: "Male" | "Female" | "Other" | null;
   notif_enabled?: boolean;
 }
 
@@ -48,6 +50,7 @@ interface AuthCtx {
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   isAdmin: boolean;
+  isCompanyAdmin: boolean;
   isManager: boolean;
   isSupervisor: boolean;
   isStaff: boolean;
@@ -131,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const isAdmin = roles.includes("admin");
+  const isCompanyAdmin = roles.includes("company_admin");
   const isManager = roles.includes("manager");
   const isSupervisor = roles.includes("supervisor");
   const isStaff = roles.includes("staff");
@@ -153,10 +157,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         refresh,
         isAdmin,
+        isCompanyAdmin,
         isManager,
         isSupervisor,
         isStaff,
-        canManage: isAdmin || isManager || isSupervisor,
+        canManage: isAdmin || isCompanyAdmin || isManager || isSupervisor,
         hasPermission,
         hasGlobalPermission,
         hasEditPermission,

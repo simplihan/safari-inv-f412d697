@@ -39,12 +39,19 @@ function Register() {
     staleTime: 60_000,
   });
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [form, setForm] = useState({ full_name: "", sgc_id: "", email: "", mobile: "", department: "", password: "" });
+  const [form, setForm] = useState({ full_name: "", sgc_id: "", email: "", mobile: "", department: "", gender: "", password: "" });
   const [transactionId, setTransactionId] = useState("");
   const [paymentMethodId, setPaymentMethodId] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState(() => paidSelection && selectedPlan ? selectedPlan.price_qar : 0);
+  const [couponCode, setCouponCode] = useState("");
   const [loading, setLoading] = useState(false);
   const paidSelection = selection?.kind === "plan" && selection.plan.price_qar > 0;
   const selectedPlan = selection?.kind === "plan" ? selection.plan : null;
+
+  useEffect(() => {
+    if (paidSelection && selectedPlan) setPaymentAmount(selectedPlan.price_qar);
+    else { setPaymentAmount(0); setCouponCode(""); }
+  }, [paidSelection, selectedPlan]);
   const paymentMethodsQuery = useQuery({
     queryKey: ["public-registration-payment-methods"],
     enabled: !!paidSelection,
@@ -87,11 +94,13 @@ function Register() {
           sgc_id: form.sgc_id,
           mobile: form.mobile,
           department: form.department,
+          gender: form.gender || null,
           plan_id: selection.kind === "plan" ? selection.plan.id : null,
           selected_plan_id: selection.kind === "trial" ? "trial" : selection.plan.id,
-          payment_amount: selection.kind === "trial" ? 0 : selection.plan.price_qar,
+          payment_amount: selection.kind === "trial" ? 0 : paidSelection ? paymentAmount : selection.plan.price_qar,
           is_trial: selection.kind === "trial",
           payment_transaction_id: paidSelection ? transactionId.trim() : null,
+          coupon_code: couponCode || null,
           payment_method_id: paidSelection ? selectedPaymentMethod?.id : null,
         },
       },
@@ -107,6 +116,7 @@ function Register() {
       <div className="col-span-2"><Label>Full name</Label><Input required autoComplete="name" value={form.full_name} onChange={set("full_name")} className="mt-1 h-9" /></div>
       <div><Label>Employee Number</Label><Input required autoComplete="off" value={form.sgc_id} onChange={set("sgc_id")} className="mt-1 h-9" /></div>
       <div><Label>Department</Label><Select value={form.department} onValueChange={(department) => setForm((current) => ({ ...current, department }))}><SelectTrigger className="mt-1 h-9"><SelectValue placeholder="Select" /></SelectTrigger><SelectContent>{deptNames.map((department) => <SelectItem key={department} value={department}>{department}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>Gender <span className="text-muted-foreground">(optional)</span></Label><Select value={form.gender || "none"} onValueChange={(gender) => setForm((current) => ({ ...current, gender: gender === "none" ? "" : gender }))}><SelectTrigger className="mt-1 h-9"><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="none">Prefer not to say</SelectItem><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent></Select></div>
       <div><Label>Mobile</Label><Input type="tel" autoComplete="tel" value={form.mobile} onChange={set("mobile")} className="mt-1 h-9" /></div>
       <div><Label>Email</Label><Input type="email" required autoComplete="email" value={form.email} onChange={set("email")} className="mt-1 h-9" /></div>
       {paidSelection && <div className="col-span-2"><Label>Payment transaction number / reference</Label><Input required minLength={3} maxLength={150} autoComplete="off" value={transactionId} onChange={(event) => setTransactionId(event.target.value)} placeholder="Enter the transaction reference" className="mt-1 h-9" /><p className="mt-1 text-xs text-muted-foreground">Enter the reference exactly as shown by your payment provider.</p></div>}
@@ -177,7 +187,7 @@ function Register() {
                   <div className="rounded-lg border border-border bg-background/40 p-2.5"><p className="text-sm font-medium">{selectedPlan?.name}</p><p className="text-xl font-bold">{qar(selectedPlan?.price_qar ?? 0)}</p></div>
                   {paymentMethodsQuery.isPending && <p className="text-sm text-muted-foreground">Loading configured payment instructions…</p>}
                   {paymentMethodsQuery.isError && <p className="text-sm text-destructive">Unable to load payment instructions. Contact us before paying.</p>}
-                  {paymentMethodsQuery.data?.length ? <CheckoutPaymentSelector methods={paymentMethodsQuery.data} selectedMethodId={paymentMethodId} onMethodChange={setPaymentMethodId} /> : !paymentMethodsQuery.isPending && !paymentMethodsQuery.isError && <p className="text-sm text-destructive">No active payment methods are configured. Contact us before submitting.</p>}
+                  {paymentMethodsQuery.data?.length ? <CheckoutPaymentSelector methods={paymentMethodsQuery.data} selectedMethodId={paymentMethodId} onMethodChange={setPaymentMethodId}                   planAmount={paidSelection ? selectedPlan.price_qar : 0} onAmountChange={setPaymentAmount} onCouponChange={(code) => setCouponCode(code ?? "")} /> : !paymentMethodsQuery.isPending && !paymentMethodsQuery.isError && <p className="text-sm text-destructive">No active payment methods are configured. Contact us before submitting.</p>}
                   <p className="text-xs text-muted-foreground">Pay the exact plan amount, then enter your transaction reference.</p>
                 </CardContent></Card>
                 {registrationForm}
