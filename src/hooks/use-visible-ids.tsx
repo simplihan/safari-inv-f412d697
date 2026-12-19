@@ -16,7 +16,7 @@ import { useAuth } from "@/hooks/use-auth";
  * can avoid showing "everything" during the brief warm-up window.
  */
 export function useVisibleIds() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [ids, setIds] = useState<Set<string>>(new Set());
   const [ready, setReady] = useState(false);
 
@@ -25,6 +25,15 @@ export function useVisibleIds() {
     const load = async () => {
       if (!user) {
         setIds(new Set());
+        setReady(true);
+        return;
+      }
+      if (isAdmin) {
+        const { data } = await supabase.rpc("list_directory");
+        if (cancelled) return;
+        const visible = new Set<string>(((data ?? []) as any[]).map((r) => r.id));
+        visible.add(user.id);
+        setIds(visible);
         setReady(true);
         return;
       }
@@ -45,7 +54,7 @@ export function useVisibleIds() {
       cancelled = true;
       supabase.removeChannel(ch);
     };
-  }, [user?.id]);
+  }, [user?.id, isAdmin]);
 
   return { ids, ready };
 }

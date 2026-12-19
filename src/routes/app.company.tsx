@@ -566,7 +566,6 @@ function CompanyPortal() {
 
   const createEmployee = async () => {
     if (!companyId || addBusy) return;
-    if (!employeeForm.department) return toast.error("Choose a department.");
     setAddBusy(true);
     try {
       await createFn({
@@ -576,7 +575,7 @@ function CompanyPortal() {
           full_name: employeeForm.full_name,
           sgc_id: employeeForm.sgc_id,
           mobile: employeeForm.mobile || null,
-          department: employeeForm.department,
+          department: employeeForm.department || null,
           role: "staff",
           status: "approved",
           company_id: companyId,
@@ -895,9 +894,10 @@ function CompanyPortal() {
             </div>
             <div>
               <Label>Department</Label>
-              <Select value={employeeForm.department || undefined} onValueChange={(value) => updateEmployeeForm({ department: value })}>
+              <Select value={employeeForm.department || "__none__"} onValueChange={(value) => updateEmployeeForm({ department: value === "__none__" ? "" : value })}>
                 <SelectTrigger className="mt-1"><SelectValue placeholder="Select department" /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="__none__">None / Platform Super Admin</SelectItem>
                   {departments.map((dept) => <SelectItem key={dept.id} value={dept.name}>{dept.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -910,7 +910,7 @@ function CompanyPortal() {
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" disabled={addBusy} onClick={() => setAddOpen(false)}>Cancel</Button>
             <Button
-              disabled={addBusy || !employeeForm.full_name.trim() || !employeeForm.email.trim() || employeeForm.password.length < 8 || !employeeForm.sgc_id.trim() || !employeeForm.department}
+              disabled={addBusy || !employeeForm.full_name.trim() || !employeeForm.email.trim() || employeeForm.password.length < 8 || !employeeForm.sgc_id.trim()}
               onClick={() => void createEmployee()}
               className="gradient-primary border-0 text-primary-foreground"
             >
@@ -1266,12 +1266,12 @@ function CompanyPortal() {
                     <Button size="sm" variant="outline" onClick={() => setLinkOpen(true)} disabled={linkBusy}>
                       Link existing user
                     </Button>
-                    <Button size="sm" onClick={() => setAddOpen(true)} disabled={addBusy || departments.length === 0} className="gradient-primary border-0 text-primary-foreground">
+                    <Button size="sm" onClick={() => setAddOpen(true)} disabled={addBusy} className="gradient-primary border-0 text-primary-foreground">
                       <Plus className="h-4 w-4 mr-2" />Add employee
                     </Button>
                   </div>
                 </div>
-                <p className="text-sm text-muted-foreground">Used {used} of {seatLimit} seats · {departments.length === 0 ? "Create a department before adding employees." : "Manage roles, departments, status, and per-user duty overrides."}</p>
+                <p className="text-sm text-muted-foreground">Used {used} of {seatLimit} seats · Manage roles, departments, status, and per-user duty overrides.</p>
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto rounded-xl border border-border/60">
@@ -1306,7 +1306,7 @@ function CompanyPortal() {
                               <Select value={departmentValue} onValueChange={(value) => void updateEmployeeDepartment(employee, value)}>
                                 <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                                  <SelectItem value="unassigned">None / Platform Super Admin</SelectItem>
                                   {departmentOptions.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
                                 </SelectContent>
                               </Select>

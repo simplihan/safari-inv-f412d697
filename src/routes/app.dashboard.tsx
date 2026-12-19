@@ -63,11 +63,22 @@ function Dashboard() {
     setActive(list.find((b) => b.status === "out") ?? null);
 
     if (canManage) {
-      const { count } = await supabase
+      const { data: activeOuts } = await supabase
         .from("break_logs")
-        .select("*", { count: "exact", head: true })
+        .select("user_id")
         .eq("status", "out");
-      setOutNow(count ?? 0);
+      const outIds = Array.from(new Set((activeOuts ?? []).map((row) => row.user_id)));
+      if (outIds.length === 0) {
+        setOutNow(0);
+      } else {
+        const { data: outProfiles } = await supabase
+          .from("profiles")
+          .select("id, department")
+          .in("id", outIds);
+        setOutNow(
+          (outProfiles ?? []).filter((p) => typeof p.department === "string" && p.department.trim().length > 0).length,
+        );
+      }
     }
   };
 
@@ -96,6 +107,42 @@ function Dashboard() {
     if (!user) return;
     if (reason === "Other" && !remarks.trim()) {
       return toast.error("Remarks are required when reason is Other.");
+    }
+    // Super Admin / unassigned accounts (department = null) stay outside floor coverage.
+    if (profile?.department && profile.department.trim()) {
+      let limit = 2;
+      if (profile.company_id) {
+        const { data: company } = await supabase
+          .from("companies")
+          .select("default_max_concurrent_out")
+          .eq("id", profile.company_id)
+          .maybeSingle();
+        if (company?.default_max_concurrent_out != null) limit = Number(company.default_max_concurrent_out);
+        const { data: rule } = await supabase
+          .from("company_user_rules")
+          .select("max_concurrent_out")
+          .eq("company_id", profile.company_id)
+          .eq("user_id", user.id)
+          .maybeSingle();
+        if (rule?.max_concurrent_out != null) limit = Number(rule.max_concurrent_out);
+      }
+      const { data: activeOuts } = await supabase.from("break_logs").select("user_id").eq("status", "out");
+      const outIds = Array.from(new Set((activeOuts ?? []).map((row) => row.user_id))).filter((id) => id !== user.id);
+      if (outIds.length > 0) {
+        const { data: outProfiles } = await supabase
+          .from("profiles")
+          .select("id, department")
+          .in("id", outIds);
+        const activeCount = (outProfiles ?? []).filter(
+          (p) => typeof p.department === "string" && p.department.trim().length > 0 && p.department === profile.department,
+        ).length;
+        if (activeCount >= limit) {
+          toast.error(
+            `Floor Coverage Limit Reached: ${activeCount}/${limit} staff currently out — please wait until a teammate returns`,
+          );
+          return;
+        }
+      }
     }
     setSubmitting(true);
     const { error } = await supabase.from("break_logs").insert({

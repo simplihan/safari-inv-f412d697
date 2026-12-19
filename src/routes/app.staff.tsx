@@ -342,11 +342,14 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
       const deptSorted = [...extraDepts].sort().join(",");
       const deptOrig = origDepts.join(",");
       if (deptSorted !== deptOrig) {
-        if (extraDepts.length === 0) return toast.error("Assign at least one department");
-        try {
-          await setDeptsFn({ data: { user_id: user.id, departments: extraDepts } });
-        } catch (e: any) {
-          return toast.error(e?.message ?? friendlyError(e));
+        if (extraDepts.length === 0) {
+          if (!isAdmin) return toast.error("Assign at least one department");
+        } else {
+          try {
+            await setDeptsFn({ data: { user_id: user.id, departments: extraDepts } });
+          } catch (e: any) {
+            return toast.error(e?.message ?? friendlyError(e));
+          }
         }
       }
     }
@@ -389,9 +392,10 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
           </div>
           <div>
             <Label>Department</Label>
-            <Select value={form.department ?? ""} onValueChange={(v) => setForm({ ...form, department: v })}>
-              <SelectTrigger><SelectValue placeholder="Pick…" /></SelectTrigger>
+            <Select value={form.department ?? "__none__"} onValueChange={(v) => setForm({ ...form, department: v === "__none__" ? null : v })}>
+              <SelectTrigger><SelectValue placeholder="None / Platform Super Admin" /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="__none__">None / Platform Super Admin</SelectItem>
                 {deptNames.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
               </SelectContent>
             </Select>
@@ -496,9 +500,12 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
   const departmentOptionsKey = departmentOptions.join("\u0000");
   const departmentLoading = departmentsLoading || departmentScopeLoading;
   useEffect(() => {
-    setForm((current) => departmentOptions.includes(current.department)
-      ? current
-      : { ...current, department: departmentOptions[0] ?? "" });
+    setForm((current) => {
+      if (current.role === "admin") return current;
+      return departmentOptions.includes(current.department)
+        ? current
+        : { ...current, department: departmentOptions[0] ?? "" };
+    });
   }, [departmentOptionsKey]);
   const roleOptions: { value: "admin" | "manager" | "supervisor" | "staff"; label: string }[] = isAdmin
     ? [
@@ -514,11 +521,13 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
     if (!form.email || form.password.length < 8 || !form.full_name || !form.sgc_id) {
       return toast.error("Fill name, employee number, email and 8+ char password");
     }
-    if (!departmentOptions.length) return toast.error("No departments are available. Add a department before creating a user.");
-    if (!form.department || !departmentOptions.includes(form.department)) return toast.error("Choose a valid department.");
+    if (form.role !== "admin") {
+      if (!departmentOptions.length) return toast.error("No departments are available. Add a department before creating a user.");
+      if (!form.department || !departmentOptions.includes(form.department)) return toast.error("Choose a valid department.");
+    }
     setBusy(true);
     try {
-      await createFn({ data: { ...form, mobile: form.mobile || null } });
+      await createFn({ data: { ...form, department: form.department || null, mobile: form.mobile || null } });
       toast.success("User created");
       onCreated();
       onClose();
@@ -546,18 +555,32 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
           <div><Label>Initial password</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="8+ characters" /></div>
           <div>
             <Label>Department</Label>
-            <Select value={form.department || undefined} onValueChange={(department) => setForm((current) => ({ ...current, department }))} disabled={departmentLoading || !departmentOptions.length}>
-              <SelectTrigger><SelectValue placeholder="Choose department" /></SelectTrigger>
+            <Select
+              value={form.department || "__none__"}
+              onValueChange={(department) => setForm((current) => ({ ...current, department: department === "__none__" ? "" : department }))}
+              disabled={departmentLoading || (!isAdmin && !departmentOptions.length)}
+            >
+              <SelectTrigger><SelectValue placeholder="None / Platform Super Admin" /></SelectTrigger>
               <SelectContent>
+                {isAdmin && <SelectItem value="__none__">None / Platform Super Admin</SelectItem>}
                 {departmentOptions.map((department) => <SelectItem key={department} value={department}>{department}</SelectItem>)}
               </SelectContent>
             </Select>
             {departmentLoading && <p className="mt-1 text-xs text-muted-foreground">Loading your department access…</p>}
-            {!departmentLoading && !departmentOptions.length && <p className="mt-1 text-xs text-muted-foreground">No departments are available in your scope.</p>}
+            {!departmentLoading && !departmentOptions.length && !isAdmin && <p className="mt-1 text-xs text-muted-foreground">No departments are available in your scope.</p>}
           </div>
           <div>
             <Label>Role</Label>
-            <Select value={form.role} onValueChange={(role: "admin" | "manager" | "supervisor" | "staff") => setForm((current) => ({ ...current, role }))}>
+            <Select
+              value={form.role}
+              onValueChange={(role: "admin" | "manager" | "supervisor" | "staff") =>
+                setForm((current) => ({
+                  ...current,
+                  role,
+                  department: role === "admin" ? "" : current.department || departmentOptions[0] || "",
+                }))
+              }
+            >
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {roleOptions.map((role) => <SelectItem key={role.value} value={role.value}>{role.label}</SelectItem>)}
@@ -578,7 +601,7 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button onClick={submit} disabled={busy || departmentLoading || !departmentOptions.length} className="gradient-primary text-primary-foreground border-0">
+          <Button onClick={submit} disabled={busy || departmentLoading || (!isAdmin && !departmentOptions.length)} className="gradient-primary text-primary-foreground border-0">
             {busy ? "Creating…" : "Create user"}
           </Button>
         </DialogFooter>

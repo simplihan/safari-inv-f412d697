@@ -10,7 +10,7 @@ const CreateInput = z.object({
   sgc_id: z.string().min(1).max(40),
   mobile: z.string().max(40).optional().nullable(),
   gender: z.enum(["Male", "Female", "Other"]).optional().nullable(),
-  department: z.string().min(1).max(120),
+  department: z.string().max(120).optional().nullable(),
   role: z.enum(["admin", "manager", "supervisor", "staff"]).default("staff"),
   status: z.enum(["pending", "approved", "rejected"]).default("approved"),
   company_id: z.string().uuid().optional().nullable(),
@@ -95,7 +95,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
             callerProfile?.department,
           ].filter(Boolean) as string[],
         );
-        if (!mine.has(data.department)) {
+        if (!data.department || !mine.has(data.department)) {
           throw new Error("Forbidden: you can only add users to your own department");
         }
       }
@@ -110,7 +110,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
         full_name: data.full_name,
         sgc_id: data.sgc_id,
         mobile: data.mobile ?? null,
-        department: data.department,
+        department: data.department ?? null,
         gender: data.gender ?? null,
       },
     });
@@ -123,7 +123,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       full_name: data.full_name,
       sgc_id: data.sgc_id,
       mobile: data.mobile ?? null,
-      department: data.department,
+      department: data.department ?? null,
       gender: data.gender ?? null,
       status: data.status,
       ...(data.company_id ? { company_id: data.company_id } : {}),

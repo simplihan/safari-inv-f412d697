@@ -142,7 +142,10 @@ function presenceLabel(iso: string | null, onlineIds: Set<string>, id: string): 
 
   // dept chat on/off
   useEffect(() => {
-    if (!profile?.department) return;
+    if (!profile?.department) {
+      setMyDeptChatOn(true);
+      return;
+    }
     const load = async () => {
       const { data } = await supabase
         .from("dept_chat_settings")
