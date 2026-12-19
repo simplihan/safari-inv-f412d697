@@ -25,7 +25,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
-export const Route = createFileRoute("/app/company")({ component: CompanyPortal });
+export const Route = createFileRoute('app.company', { component: CompanyPortal });
 
 function CompanyPortal() {
   const { isCompanyAdmin, isAdmin, profile, refresh } = useAuth();

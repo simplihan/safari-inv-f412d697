@@ -45,7 +45,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import EmojiPicker, { EmojiStyle, Theme } from "emoji-picker-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/app/chat")({ component: Chat });
+export const Route = createFileRoute('app.chat', { component: Chat });
 
 type Person = {
   id: string;
