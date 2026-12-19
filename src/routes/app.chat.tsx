@@ -211,12 +211,12 @@ function presenceLabel(iso: string | null, onlineIds: Set<string>, id: string): 
         .eq("id", user.id)
         .maybeSingle();
       peopleList = Array.from(data ?? []).map((r: any) => ({ id: r.user_id, company_id: r.company_id, department: r.department, status: r.status }));
-    } else {
-      const { data } = await supabase.rpc("list_directory");
-      peopleList = ((data ?? []) as any[])
-        .filter((p) => p.id !== user?.id)
-        .sort((a, b) => (a.full_name ?? "").localeCompare(b.full_name ?? "")),
-    }
+      } else {
+        const { data } = await supabase.rpc("list_directory");
+        peopleList = Array.from(data ?? [])
+          .filter((p) => p.id !== user?.id)
+          .sort((a, b) => (a.full_name ?? "").localeCompare(b.full_name ?? ""));
+      }
     setPeople(peopleList);
   }, [user?.id]);
 
