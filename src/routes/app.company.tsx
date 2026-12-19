@@ -153,6 +153,8 @@ function CompanyPortal() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [addBusy, setAddBusy] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkBusy, setLinkBusy] = useState(false);
   const [employeeForm, setEmployeeForm] = useState({
     full_name: "",
     email: "",
@@ -301,6 +303,20 @@ function CompanyPortal() {
     },
   });
 
+  const unlinkedUsersQuery = useQuery({
+    queryKey: ["unlinked-users"],
+    enabled: linkOpen,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name, email, department, status")
+        .is("company_id", null)
+        .order("full_name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   useEffect(() => {
     const company = companyQuery.data;
     if (!company) return;
@@ -419,12 +435,29 @@ function CompanyPortal() {
   };
 
   const applyUserRole = async (userId: string, role: "company_admin" | "supervisor" | "staff") => {
-    const existing = roleMap?.get(userId) ?? [];
-    if (existing.includes("admin")) throw new Error("Cannot change the role of a global admin.");
-    const { error: deleteError } = await supabase.from("user_roles").delete().eq("user_id", userId);
-    if (deleteError) throw deleteError;
-    const { error: insertError } = await supabase.from("user_roles").insert({ user_id: userId, role });
-    if (insertError) throw insertError;
+    const { data: currentRoles, error: readError } = await supabase
+      .from("user_roles")
+      .select("id, role")
+      .eq("user_id", userId);
+    if (readError) throw readError;
+    const rows = currentRoles ?? [];
+    if (rows.some((row) => row.role === "admin")) throw new Error("Cannot change the role of a global admin.");
+    if (rows.some((row) => row.role === role)) return;
+    const changeable = new Set(["company_admin", "supervisor", "manager", "staff"]);
+    const existingRow = rows.find((row) => changeable.has(row.role));
+    if (existingRow) {
+      const { error: updateError } = await supabase
+        .from("user_roles")
+        .update({ role })
+        .eq("id", existingRow.id)
+        .eq("user_id", userId);
+      if (updateError) throw updateError;
+    } else {
+      const { error: insertError } = await supabase
+        .from("user_roles")
+        .insert({ user_id: userId, role });
+      if (insertError) throw insertError;
+    }
   };
 
   const changeCorporateAdmin = async (employeeId: string | null) => {
@@ -442,21 +475,14 @@ function CompanyPortal() {
       .eq("id", companyId);
     if (error) throw error;
     if (previous && previous !== employeeId) {
-      const previousRoles = roleMap?.get(previous) ?? [];
-      if (!previousRoles.includes("admin")) {
-        const { error: removeError } = await supabase
-          .from("user_roles")
-          .delete()
-          .eq("user_id", previous)
-          .eq("role", "company_admin");
-        if (removeError) throw removeError;
-        const { data: remaining } = await supabase.from("user_roles").select("role").eq("user_id", previous);
-        if (!remaining?.length) {
-          const { error: fallbackError } = await supabase
-            .from("user_roles")
-            .insert({ user_id: previous, role: "staff" });
-          if (fallbackError) throw fallbackError;
-        }
+      const { data: previousRoles, error: previousError } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", previous);
+      if (previousError) throw previousError;
+      const roles = (previousRoles ?? []).map((row) => row.role);
+      if (!roles.includes("admin") && roles.includes("company_admin")) {
+        await applyUserRole(previous, "staff");
       }
     }
   };
@@ -564,6 +590,25 @@ function CompanyPortal() {
     }
   };
 
+  const linkExistingUser = async (userId: string) => {
+    if (!companyId || linkBusy) return;
+    setLinkBusy(true);
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ company_id: companyId })
+      .eq("id", userId)
+      .is("company_id", null)
+      .select("id");
+    setLinkBusy(false);
+    if (error) return toast.error(error.message || "Unable to link user to this company.");
+    if (!data?.length) return toast.error("This user is already linked to a company.");
+    toast.success("Existing user linked to this company");
+    await Promise.all([
+      invalidateCompany(),
+      qc.invalidateQueries({ queryKey: ["unlinked-users"] }),
+    ]);
+  };
+
   const updateEmployeeDepartment = async (employee: Employee, department: string) => {
     if (!companyId) return;
     const nextDepartment = department === "unassigned" ? null : department;
@@ -615,19 +660,50 @@ function CompanyPortal() {
   const saveRule = async () => {
     if (!companyId || !ruleTarget || ruleBusy) return;
     setRuleBusy(true);
-    const { error } = await supabase.from("company_user_rules").upsert(
-      {
+    const nextRule = {
+      duty_start: ruleForm.duty_start || "09:00",
+      duty_end: ruleForm.duty_end || "17:00",
+      auto_lunch_enabled: ruleForm.auto_lunch_enabled,
+      max_daily_break_minutes: Math.max(0, Math.floor(Number(ruleForm.max_daily_break_minutes) || 0)),
+      max_concurrent_out: Math.max(0, Math.floor(Number(ruleForm.max_concurrent_out) || 0)),
+    };
+    const existing = userRules.find((rule) => rule.user_id === ruleTarget.id);
+    let error = null;
+    if (existing) {
+      const patch: {
+        duty_start?: string;
+        duty_end?: string;
+        auto_lunch_enabled?: boolean;
+        max_daily_break_minutes?: number;
+        max_concurrent_out?: number;
+        updated_at?: string;
+      } = {};
+      if (timeValue(existing.duty_start, "09:00") !== nextRule.duty_start) patch.duty_start = nextRule.duty_start;
+      if (timeValue(existing.duty_end, "17:00") !== nextRule.duty_end) patch.duty_end = nextRule.duty_end;
+      if (existing.auto_lunch_enabled !== nextRule.auto_lunch_enabled) patch.auto_lunch_enabled = nextRule.auto_lunch_enabled;
+      if (existing.max_daily_break_minutes !== nextRule.max_daily_break_minutes) patch.max_daily_break_minutes = nextRule.max_daily_break_minutes;
+      if (existing.max_concurrent_out !== nextRule.max_concurrent_out) patch.max_concurrent_out = nextRule.max_concurrent_out;
+      if (Object.keys(patch).length === 0) {
+        setRuleBusy(false);
+        setRuleTarget(null);
+        return;
+      }
+      patch.updated_at = new Date().toISOString();
+      const result = await supabase
+        .from("company_user_rules")
+        .update(patch)
+        .eq("id", existing.id)
+        .eq("company_id", companyId)
+        .eq("user_id", ruleTarget.id);
+      error = result.error;
+    } else {
+      const result = await supabase.from("company_user_rules").insert({
         company_id: companyId,
         user_id: ruleTarget.id,
-        duty_start: ruleForm.duty_start || "09:00",
-        duty_end: ruleForm.duty_end || "17:00",
-        auto_lunch_enabled: ruleForm.auto_lunch_enabled,
-        max_daily_break_minutes: Math.max(0, Math.floor(Number(ruleForm.max_daily_break_minutes) || 0)),
-        max_concurrent_out: Math.max(0, Math.floor(Number(ruleForm.max_concurrent_out) || 0)),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "company_id,user_id" },
-    );
+        ...nextRule,
+      });
+      error = result.error;
+    }
     setRuleBusy(false);
     if (error) return toast.error(error.message || "Unable to save user rules.");
     toast.success(`Rules saved for ${ruleTarget.full_name}`);
@@ -837,6 +913,31 @@ function CompanyPortal() {
             >
               {addBusy ? "Adding…" : "Add employee"}
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={linkOpen} onOpenChange={(open) => { if (!linkBusy) setLinkOpen(open); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Link existing user</DialogTitle>
+            <DialogDescription>Links an existing user profile to {selectedCompany?.name ?? "this company"} without changing name, employee number, department, role, status, or subscription.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {unlinkedUsersQuery.isPending && <p className="text-sm text-muted-foreground">Loading existing users…</p>}
+            {unlinkedUsersQuery.isError && <p className="text-sm text-destructive">Unable to load existing users.</p>}
+            {(unlinkedUsersQuery.data ?? []).map((profile) => (
+              <div key={profile.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/40 px-3 py-2">
+                <div className="min-w-0">
+                  <p className="font-medium break-words">{profile.full_name}</p>
+                  <p className="text-xs text-muted-foreground break-all">{profile.email}{profile.department ? ` · ${profile.department}` : ""}</p>
+                </div>
+                <Button size="sm" disabled={linkBusy} onClick={() => void linkExistingUser(profile.id)}>Link to company</Button>
+              </div>
+            ))}
+            {!unlinkedUsersQuery.isPending && !unlinkedUsersQuery.isError && (unlinkedUsersQuery.data ?? []).length === 0 && (
+              <p className="text-sm text-muted-foreground">No existing users without a company were found.</p>
+            )}
           </div>
         </DialogContent>
       </Dialog>
@@ -1158,9 +1259,14 @@ function CompanyPortal() {
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-lg">Team & Access · {selectedCompany.name}</CardTitle>
-                  <Button size="sm" onClick={() => setAddOpen(true)} disabled={addBusy || departments.length === 0} className="gradient-primary border-0 text-primary-foreground">
-                    <Plus className="h-4 w-4 mr-2" />Add employee
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setLinkOpen(true)} disabled={linkBusy}>
+                      Link existing user
+                    </Button>
+                    <Button size="sm" onClick={() => setAddOpen(true)} disabled={addBusy || departments.length === 0} className="gradient-primary border-0 text-primary-foreground">
+                      <Plus className="h-4 w-4 mr-2" />Add employee
+                    </Button>
+                  </div>
                 </div>
                 <p className="text-sm text-muted-foreground">Used {used} of {seatLimit} seats · {departments.length === 0 ? "Create a department before adding employees." : "Manage roles, departments, status, and per-user duty overrides."}</p>
               </CardHeader>
