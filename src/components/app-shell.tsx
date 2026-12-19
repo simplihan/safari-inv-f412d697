@@ -142,6 +142,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/app/chat", label: "Chat", icon: MessageCircle, show: showChat, badge: unreadTotal },
     { to: "/app/chat-settings", label: "Chat Settings", icon: MessagesSquare, show: isAdmin || isManager },
     { to: "/app/departments", label: "Departments", icon: Building2, show: isAdmin },
+    { to: "/app/company", label: "Company", icon: Building2, show: isAdmin },
     { to: "/app/festivals", label: "Festivals", icon: PartyPopper, show: isAdmin },
     { to: "/app/monitoring", label: "Live Monitoring", icon: Activity, show: canManage || hasPermission("view_monitoring") },
     { to: "/app/timeline", label: "My Activity", icon: History, show: isStaff },

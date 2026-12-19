@@ -29,7 +29,7 @@ export const Route = createFileRoute("/app/company")({ component: CompanyPortal 
 
 function CompanyPortal() {
   const { isCompanyAdmin, isAdmin, profile, refresh } = useAuth();
-  if (!isCompanyAdmin && !isAdmin) return <Navigate to="/app/dashboard" replace />;
+  if (!isAdmin) return <Navigate to="/app" replace />;
   const qc = useQueryClient();
 
   const createFn = useServerFn(adminCreateUser);
