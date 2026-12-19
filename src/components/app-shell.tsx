@@ -236,6 +236,27 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         )}
       </nav>
+      <div className="mt-2 shrink-0 rounded-xl border border-border/60 bg-background/50 p-2.5 flex items-center gap-2">
+        <Avatar className="h-8 w-8 shrink-0">
+          <AvatarImage src={profile?.profile_image ?? undefined} />
+          <AvatarFallback className="gradient-primary text-primary-foreground text-xs">
+            {profile?.full_name?.split(" ").map((n) => n[0]).slice(0, 2).join("") ?? "U"}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <p className="min-w-0 truncate text-xs font-semibold">{profile?.full_name}</p>
+            {isSuperAdmin && (
+              <Badge className="shrink-0 rounded-full gradient-primary border-0 px-1.5 py-0 text-[9px] text-primary-foreground">
+                <ShieldCheck className="mr-0.5 h-2.5 w-2.5" />Super Admin
+              </Badge>
+            )}
+          </div>
+          <p className="truncate text-[10px] text-muted-foreground">
+            {isSuperAdmin ? "Global Platform Owner • All Companies" : profile?.department || roles[0] || "Staff"}
+          </p>
+        </div>
+      </div>
       <footer className="mt-1 flex shrink-0 items-center justify-center gap-2 border-t border-border px-1 pt-2 text-center text-[10px] leading-tight text-muted-foreground">
         <span>Copyright © 2026 by Hsn</span><span aria-hidden="true">|</span><span>v1.0.0</span>
       </footer>
@@ -290,13 +311,28 @@ export function AppShell({ children }: { children: ReactNode }) {
                     </AvatarFallback>
                   </Avatar>
                   <span className="hidden lg:block max-w-32 truncate text-sm font-medium">{profile?.full_name}</span>
+                  {isSuperAdmin && (
+                    <Badge className="hidden sm:inline-flex rounded-full gradient-primary border-0 px-2 py-0.5 text-[10px] text-primary-foreground">
+                      <ShieldCheck className="mr-1 h-3 w-3" />Super Admin
+                    </Badge>
+                  )}
                   <ChevronDown className="hidden sm:block h-4 w-4 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel className="font-normal">
-                  <p className="font-medium truncate">{profile?.full_name}</p>
-                  <p className="text-xs text-muted-foreground truncate mt-0.5">{profile?.email}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="font-medium truncate">{profile?.full_name}</p>
+                    {isSuperAdmin && (
+                      <Badge className="shrink-0 rounded-full gradient-primary border-0 px-1.5 py-0 text-[9px] text-primary-foreground">
+                        <ShieldCheck className="mr-0.5 h-2.5 w-2.5" />Super Admin
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5">
+                    {isSuperAdmin ? "Global Platform Owner • All Companies" : profile?.email}
+                  </p>
+                  {!isSuperAdmin && <p className="text-xs text-muted-foreground truncate mt-0.5">{profile?.email}</p>}
                   <div className="flex flex-wrap gap-1 mt-2">
                     {roles.map((r) => <Badge key={r} variant="secondary" className="text-[10px] py-0 px-1.5 capitalize">{r}</Badge>)}
                   </div>
