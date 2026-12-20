@@ -230,7 +230,7 @@ function normalizeAdminUserId(value: string | null | undefined): string | null {
 }
 
 function CompanyPortal() {
-  const { user, isSuperAdmin } = useAuth();
+  const { user, profile, isSuperAdmin } = useAuth();
   if (!isSuperAdmin) return <Navigate to="/app" replace />;
   const qc = useQueryClient();
   const createFn = useServerFn(adminCreateUser);
@@ -696,14 +696,39 @@ function CompanyPortal() {
 
   const createDept = async () => {
     const name = newDept.trim();
-    if (!companyId || !name || deptBusy) return;
+    if (!name || deptBusy) return;
+    const targetCompanyId =
+      companyId ||
+      profile?.company_id ||
+      (companiesQuery.data ?? []).find((company) => company.name?.trim().toLowerCase() === "safari hypermart")?.id ||
+      null;
+    if (!targetCompanyId) {
+      const error = { message: "No active company selected or linked to this account" };
+      console.error("Create department failed:", error);
+      return toast.error(`Unable to create department: ${error.message}`);
+    }
+    const parseOptionalNumber = (value: unknown) => {
+      if (value === "" || value === null || value === undefined) return null;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    const payload = {
+      company_id: targetCompanyId,
+      name,
+      max_concurrent_out: parseOptionalNumber(companyForm.default_max_concurrent_out) ?? 2,
+      lunch_minutes: parseOptionalNumber(companyForm.default_lunch_minutes),
+      max_daily_break_minutes: parseOptionalNumber(companyForm.default_max_daily_break_minutes),
+    };
     setDeptBusy(true);
-    const { error } = await supabase.from("company_departments").insert({ company_id: companyId, name });
+    const { error } = await supabase.from("company_departments").insert(payload);
     setDeptBusy(false);
-    if (error) return toast.error("Unable to create department.");
+    if (error) {
+      console.error("Create department failed:", error);
+      return toast.error(`Unable to create department: ${error?.message || "Unknown error"}`);
+    }
     toast.success(`Created "${name}"`);
     setNewDept("");
-    await qc.invalidateQueries({ queryKey: ["company-departments", companyId] });
+    await qc.invalidateQueries({ queryKey: ["company-departments", targetCompanyId] });
   };
 
   const saveDept = async () => {

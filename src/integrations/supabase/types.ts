@@ -217,6 +217,9 @@ export type Database = {
           company_id: string
           created_at: string
           id: string
+          lunch_minutes: number | null
+          max_concurrent_out: number
+          max_daily_break_minutes: number | null
           name: string
         }
         ComputedFields: never
@@ -224,12 +227,18 @@ export type Database = {
           company_id: string
           created_at?: string
           id?: string
+          lunch_minutes?: number | null
+          max_concurrent_out?: number
+          max_daily_break_minutes?: number | null
           name: string
         }
         Update: {
           company_id?: string
           created_at?: string
           id?: string
+          lunch_minutes?: number | null
+          max_concurrent_out?: number
+          max_daily_break_minutes?: number | null
           name?: string
         }
         Relationships: []
@@ -423,6 +432,7 @@ export type Database = {
       }
       departments: {
         Row: {
+          company_id: string | null
           created_at: string
           id: string
           monthly_report_email: boolean
@@ -433,6 +443,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string | null
           created_at?: string
           id?: string
           monthly_report_email?: boolean
@@ -442,6 +453,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           id?: string
           monthly_report_email?: boolean

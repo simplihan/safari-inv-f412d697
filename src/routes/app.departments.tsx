@@ -25,7 +25,7 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/app/departments")({ component: DepartmentsPage });
 
 function DepartmentsPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, profile } = useAuth();
   const { departments, reload } = useDepartments();
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -84,9 +84,28 @@ function DepartmentsPage() {
     const name = newName.trim();
     if (!name) return;
     setBusy(true);
-    const { error } = await supabase.from("departments").insert({ name });
+    let targetCompanyId = profile?.company_id ?? null;
+    if (!targetCompanyId) {
+      const { data: fallbackCompany } = await supabase
+        .from("companies")
+        .select("id")
+        .ilike("name", "Safari Hypermart")
+        .limit(1)
+        .maybeSingle();
+      targetCompanyId = fallbackCompany?.id ?? null;
+    }
+    if (!targetCompanyId) {
+      const error = { message: "No active company found" };
+      setBusy(false);
+      console.error("Create department failed:", error);
+      return toast.error(`Unable to create department: ${error.message}`);
+    }
+    const { error } = await supabase.from("departments").insert({ name, company_id: targetCompanyId });
     setBusy(false);
-    if (error) return toast.error(friendlyError(error));
+    if (error) {
+      console.error("Create department failed:", error);
+      return toast.error(`Unable to create department: ${error?.message || "Unknown error"}`);
+    }
     toast.success(`Created "${name}"`);
     setNewName("");
     reload();
