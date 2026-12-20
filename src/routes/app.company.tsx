@@ -431,31 +431,56 @@ function CompanyPortal() {
     if (!name) return toast.error("Company name is required.");
     if (savingCompany) return;
     setSavingCompany(true);
+    const parseNumber = (value: unknown, fallback: number, min = 0) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.max(min, Math.floor(parsed)) : fallback;
+    };
+    const cleanText = (value: unknown) => {
+      if (typeof value !== "string") return null;
+      const trimmed = value.trim();
+      if (!trimmed || trimmed === "none" || trimmed === "null" || trimmed === "undefined") return null;
+      return trimmed;
+    };
+    const payload = {
+      name,
+      company_code: cleanText(companyForm.company_code),
+      contact_email: cleanText(companyForm.contact_email),
+      contact_phone: cleanText(companyForm.contact_phone),
+      address: cleanText(companyForm.address),
+      status: companyForm.status || "active",
+      plan_id: cleanText(companyForm.plan_id),
+      seat_limit: parseNumber(companyForm.seat_limit, 1, 1),
+      default_duty_start: companyForm.default_duty_start || "09:00",
+      default_duty_end: companyForm.default_duty_end || "17:00",
+      default_auto_lunch: Boolean(companyForm.default_auto_lunch),
+      default_lunch_minutes: parseNumber(companyForm.default_lunch_minutes, 0),
+      default_max_daily_break_minutes: parseNumber(companyForm.default_max_daily_break_minutes, 0),
+      default_max_concurrent_out: parseNumber(companyForm.default_max_concurrent_out, 0),
+    };
     try {
-      const { error } = await supabase
+      const targetCompanyId = companyQuery.data?.id ?? companyId;
+      const { data, error } = await supabase
         .from("companies")
-        .update({
-          name,
-          company_code: companyForm.company_code.trim() || null,
-          contact_email: companyForm.contact_email.trim() || null,
-          contact_phone: companyForm.contact_phone.trim() || null,
-          address: companyForm.address.trim() || null,
-          status: companyForm.status,
-          plan_id: companyForm.plan_id.trim() || null,
-          seat_limit: Math.max(1, Math.floor(Number(companyForm.seat_limit) || 1)),
-          default_duty_start: companyForm.default_duty_start || "09:00",
-          default_duty_end: companyForm.default_duty_end || "17:00",
-          default_auto_lunch: companyForm.default_auto_lunch,
-          default_lunch_minutes: Math.max(0, Math.floor(Number(companyForm.default_lunch_minutes) || 0)),
-          default_max_daily_break_minutes: Math.max(0, Math.floor(Number(companyForm.default_max_daily_break_minutes) || 0)),
-          default_max_concurrent_out: Math.max(0, Math.floor(Number(companyForm.default_max_concurrent_out) || 0)),
-        })
-        .eq("id", companyId);
-      if (error) throw error;
+        .update(payload)
+        .eq("id", targetCompanyId)
+        .select("id");
+      if (error) {
+        console.error("Company details save failed:", error);
+        toast.error(`Unable to save company details: ${error.message || "No rows updated (check RLS or company ID)"}`);
+        return;
+      }
+      if (!data || data.length === 0) {
+        const reason = "No rows updated (check RLS or company ID)";
+        console.error("Company details save failed:", reason);
+        toast.error(`Unable to save company details: ${reason}`);
+        return;
+      }
       toast.success("Company details saved");
       await invalidateCompany();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to save company details.");
+      console.error("Company details save failed:", error);
+      const message = error instanceof Error ? error.message : error ? String(error) : "";
+      toast.error(`Unable to save company details: ${message || "No rows updated (check RLS or company ID)"}`);
     } finally {
       setSavingCompany(false);
     }
