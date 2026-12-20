@@ -606,6 +606,7 @@ export type Database = {
       }
       leave_requests: {
         Row: {
+          adjusted_duty_minutes: number
           company_id: string
           created_at: string
           end_at: string
@@ -620,6 +621,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          adjusted_duty_minutes?: number
           company_id: string
           created_at?: string
           end_at: string
@@ -633,6 +635,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          adjusted_duty_minutes?: number
           company_id?: string
           created_at?: string
           end_at?: string

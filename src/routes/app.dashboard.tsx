@@ -10,15 +10,26 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { LogOut, LogIn, Clock, Activity, Coffee, Users as UsersIcon } from "lucide-react";
+import { LogOut, LogIn, Clock, Activity, Coffee, Users as UsersIcon, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { liveDuration, fmtDuration, fmtTime, reasonLabel, toDbReason } from "@/lib/format";
 import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { SubscriptionStatus } from "@/components/subscription-status";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/app/dashboard")({ component: Dashboard });
 
 const REASONS = ["Tea Break", "Lunch", "Prayer", "Shopping", "Meeting", "Other"] as const;
+
+const LEAVE_TYPE_OPTIONS = [
+  { value: "medical_off", label: "Medical Off" },
+  { value: "halfday_off", label: "Halfday Off" },
+  { value: "fullday_off", label: "Fullday Off" },
+  { value: "short_permission", label: "Short Permission (1–2 hours)" },
+  { value: "sick_leave", label: "Sick Leave" },
+  { value: "annual_leave", label: "Annual Leave" },
+] as const;
 
 type BreakLog = {
   id: string;
@@ -41,6 +52,14 @@ function Dashboard() {
   const [tick, setTick] = useState(0);
   const [outNow, setOutNow] = useState(0);
   const [logins, setLogins] = useState<any[]>([]);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const [leaveForm, setLeaveForm] = useState({
+    request_type: "medical_off",
+    start_at: "",
+    end_at: "",
+    reason: "",
+  });
 
   // tick for live timer
   useEffect(() => {
@@ -180,14 +199,64 @@ function Dashboard() {
     toast.success(`Welcome back — ${dur}m out`);
   };
 
+  const submitLeaveRequest = async () => {
+    if (!user || leaveBusy) return;
+    if (!leaveForm.start_at || !leaveForm.end_at) return toast.error("Enter a start and end time.");
+    const start = new Date(leaveForm.start_at);
+    const end = new Date(leaveForm.end_at);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+      return toast.error("End time must be after start time.");
+    }
+    if (leaveForm.request_type === "short_permission") {
+      const minutes = Math.round((end.getTime() - start.getTime()) / 60000);
+      if (minutes < 1 || minutes > 120) return toast.error("Short Permission must be between 1 and 2 hours.");
+    }
+    setLeaveBusy(true);
+    try {
+      let companyId = profile?.company_id ?? null;
+      if (!companyId) {
+        const { data: fallbackCompany } = await supabase
+          .from("companies")
+          .select("id")
+          .ilike("name", "Safari Hypermart")
+          .limit(1)
+          .maybeSingle();
+        companyId = fallbackCompany?.id ?? null;
+      }
+      if (!companyId) throw new Error("No company is assigned to your account.");
+      const { error } = await supabase.from("leave_requests").insert({
+        company_id: companyId,
+        user_id: user.id,
+        request_type: leaveForm.request_type,
+        start_at: start.toISOString(),
+        end_at: end.toISOString(),
+        reason: leaveForm.reason.trim() || null,
+        status: "pending",
+      });
+      if (error) throw error;
+      toast.success("Leave / duty request submitted");
+      setLeaveOpen(false);
+      setLeaveForm({ request_type: "medical_off", start_at: "", end_at: "", reason: "" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : friendlyError(error));
+    } finally {
+      setLeaveBusy(false);
+    }
+  };
+
   const totalMinToday = today.filter((t) => t.duration_minutes).reduce((s, t) => s + (t.duration_minutes ?? 0), 0);
 
   return (
     <div className="space-y-8">
       {!isAdmin && <SubscriptionStatus />}
-      <div>
-        <p className="text-sm text-muted-foreground">Hi {profile?.full_name?.split(" ")[0]}</p>
-        <h1 className="text-3xl font-bold tracking-tight mt-1">Today's activity</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">Hi {profile?.full_name?.split(" ")[0]}</p>
+          <h1 className="text-3xl font-bold tracking-tight mt-1">Today's activity</h1>
+        </div>
+        <Button variant="outline" onClick={() => setLeaveOpen(true)}>
+          <CalendarPlus className="h-4 w-4 mr-2" /> Leave / Duty Request
+        </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -355,6 +424,49 @@ function Dashboard() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={leaveOpen} onOpenChange={(open) => { if (!leaveBusy) setLeaveOpen(open); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Leave / Duty Request</DialogTitle>
+            <DialogDescription>Your request is submitted under your own account ({profile?.full_name ?? user?.email ?? "current user"}).</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label>Employee</Label>
+              <Input value={profile?.full_name ?? user?.email ?? ""} readOnly disabled className="mt-1" />
+              <input type="hidden" name="user_id" value={user?.id ?? ""} />
+            </div>
+            <div className="sm:col-span-2">
+              <Label>Leave Type</Label>
+              <Select value={leaveForm.request_type} onValueChange={(value) => setLeaveForm((form) => ({ ...form, request_type: value }))}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {LEAVE_TYPE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Start</Label>
+              <Input type="datetime-local" className="mt-1" value={leaveForm.start_at} onChange={(e) => setLeaveForm((form) => ({ ...form, start_at: e.target.value }))} />
+            </div>
+            <div>
+              <Label>End</Label>
+              <Input type="datetime-local" className="mt-1" value={leaveForm.end_at} onChange={(e) => setLeaveForm((form) => ({ ...form, end_at: e.target.value }))} />
+            </div>
+            <div className="sm:col-span-2">
+              <Label>Reason</Label>
+              <Textarea className="mt-1" rows={2} value={leaveForm.reason} onChange={(e) => setLeaveForm((form) => ({ ...form, reason: e.target.value }))} />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" disabled={leaveBusy} onClick={() => setLeaveOpen(false)}>Cancel</Button>
+            <Button disabled={leaveBusy || !leaveForm.start_at || !leaveForm.end_at} onClick={() => void submitLeaveRequest()} className="gradient-primary border-0 text-primary-foreground">
+              {leaveBusy ? "Submitting…" : "Submit Request"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

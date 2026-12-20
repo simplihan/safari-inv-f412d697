@@ -133,6 +133,55 @@ function roleLabel(role: string) {
   return "Staff";
 }
 
+const LEAVE_TYPE_OPTIONS = [
+  { value: "medical_off", label: "Medical Off" },
+  { value: "halfday_off", label: "Halfday Off" },
+  { value: "fullday_off", label: "Fullday Off" },
+  { value: "short_permission", label: "Short Permission (1–2 hours)" },
+  { value: "sick_leave", label: "Sick Leave" },
+  { value: "annual_leave", label: "Annual Leave" },
+  { value: "leave", label: "Leave" },
+] as const;
+
+function leaveTypeLabel(type: string) {
+  return LEAVE_TYPE_OPTIONS.find((option) => option.value === type)?.label ??
+    (type === "short_permission" ? "Short Permission" : "Leave");
+}
+
+function minutesBetweenTimes(start: string | null | undefined, end: string | null | undefined) {
+  const parse = (value: string | null | undefined, fallback: string) => {
+    const [h, m] = (value ?? fallback).slice(0, 5).split(":").map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : 0;
+  };
+  const diff = parse(end, "17:00") - parse(start, "09:00");
+  return diff > 0 ? diff : 480;
+}
+
+function computeAdjustedDutyMinutes(
+  request: { request_type: string; start_at: string; end_at: string },
+  shiftMinutes: number,
+) {
+  if (request.request_type === "medical_off" || request.request_type === "fullday_off") {
+    return shiftMinutes;
+  }
+  if (
+    request.request_type === "halfday_off" ||
+    request.request_type === "half_day_first" ||
+    request.request_type === "half_day_second"
+  ) {
+    return Math.round(shiftMinutes / 2);
+  }
+  const start = new Date(request.start_at).getTime();
+  const end = new Date(request.end_at).getTime();
+  const windowMinutes = Number.isFinite(start) && Number.isFinite(end) && end > start
+    ? Math.round((end - start) / 60000)
+    : 0;
+  if (request.request_type === "short_permission") {
+    return Math.min(120, Math.max(1, windowMinutes || 60));
+  }
+  return Math.min(shiftMinutes, windowMinutes || shiftMinutes);
+}
+
 function normalizeAdminUserId(value: string | null | undefined): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -824,13 +873,25 @@ function CompanyPortal() {
 
   const reviewLeave = async (requestId: string, decision: "approved" | "rejected") => {
     if (!companyId) return;
+    const request = leaveRequests.find((item) => item.id === requestId);
+    const shiftMinutes = minutesBetweenTimes(
+      companyQuery.data?.default_duty_start,
+      companyQuery.data?.default_duty_end,
+    );
+    const adjustedDutyMinutes =
+      decision === "approved" && request ? computeAdjustedDutyMinutes(request, shiftMinutes) : 0;
     const { error } = await supabase
       .from("leave_requests")
-      .update({ status: decision, reviewed_by: user?.id ?? null, reviewed_at: new Date().toISOString() })
+      .update({
+        status: decision,
+        reviewed_by: user?.id ?? null,
+        reviewed_at: new Date().toISOString(),
+        adjusted_duty_minutes: adjustedDutyMinutes,
+      })
       .eq("id", requestId)
       .eq("company_id", companyId);
-    if (error) return toast.error("Unable to update request.");
-    toast.success(decision === "approved" ? "Request approved" : "Request rejected");
+    if (error) return toast.error(`Unable to update request: ${error.message}`);
+    toast.success(decision === "approved" ? `Request approved · ${adjustedDutyMinutes} duty minutes excused` : "Request rejected");
     await qc.invalidateQueries({ queryKey: ["company-leave-requests", companyId] });
   };
 
@@ -1099,8 +1160,7 @@ function CompanyPortal() {
               <Select value={leaveForm.request_type} onValueChange={(value) => setLeaveForm((f) => ({ ...f, request_type: value }))}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="leave">Leave</SelectItem>
-                  <SelectItem value="short_permission">Short Permission</SelectItem>
+                  {LEAVE_TYPE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -1503,7 +1563,7 @@ function CompanyPortal() {
                       {leaveRequests.map((request) => (
                         <tr key={request.id} className="border-t border-border/60 align-top">
                           <td className="px-3 py-3 font-medium break-words">{employeeNameById.get(request.user_id) ?? "Unknown employee"}</td>
-                          <td className="px-3 py-3 capitalize">{request.request_type === "short_permission" ? "Short Permission" : "Leave"}</td>
+                          <td className="px-3 py-3">{leaveTypeLabel(request.request_type)}</td>
                           <td className="px-3 py-3 text-xs text-muted-foreground">
                             <p>{formatDateTime(request.start_at)}</p>
                             <p>→ {formatDateTime(request.end_at)}</p>

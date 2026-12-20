@@ -29,7 +29,15 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       .from("profiles").select("status, company_id, sgc_id").eq("id", userId).maybeSingle();
     const isSuperAdminCode = (callerProfile?.sgc_id ?? "").trim().toUpperCase() === "SGC02931";
     if (!callerRoles.includes("admin") && !isSuperAdminCode) {
-      const isCompanyAdmin = callerRoles.includes("company_admin");
+      const callerCompany = callerProfile?.company_id
+        ? (await supabase.from("companies").select("admin_user_id, manager_user_id").eq("id", callerProfile.company_id).maybeSingle()).data
+        : null;
+      const isCompanyAdmin =
+        !!callerProfile?.company_id &&
+        (callerRoles.includes("company_admin") ||
+          callerRoles.includes("manager") ||
+          callerCompany?.admin_user_id === userId ||
+          callerCompany?.manager_user_id === userId);
       if (callerProfile?.status !== "approved") throw new Error("Forbidden: approved account required");
       if (isCompanyAdmin) {
         if (!callerProfile.company_id) throw new Error("Your corporate account has no company assigned.");

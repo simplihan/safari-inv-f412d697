@@ -70,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [permissions, setPermissions] = useState<PermissionGrant[]>([]);
+  const [companyAdminMatch, setCompanyAdminMatch] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadProfile = async (userId: string) => {
@@ -78,7 +79,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabase.from("user_roles").select("role").eq("user_id", userId),
       supabase.from("user_permissions").select("permission, scope, access_level").eq("user_id", userId),
     ]);
-    setProfile((prof as Profile) ?? null);
+    const profileRow = (prof as Profile) ?? null;
+    let matchesCompanyAdmin = false;
+    if (profileRow?.company_id) {
+      const { data: company } = await supabase
+        .from("companies")
+        .select("admin_user_id, manager_user_id")
+        .eq("id", profileRow.company_id)
+        .maybeSingle();
+      matchesCompanyAdmin = !!company && (company.admin_user_id === userId || company.manager_user_id === userId);
+    }
+    setProfile(profileRow);
+    setCompanyAdminMatch(matchesCompanyAdmin);
     setRoles(((roleRows as { role: AppRole }[]) ?? []).map((r) => r.role));
     setPermissions(((permRows as any[]) ?? []).map((r) => ({
       permission: r.permission,
@@ -97,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!loginAt) localStorage.setItem("loginAt", String(Date.now()));
       } else {
         setProfile(null);
+        setCompanyAdminMatch(false);
         setRoles([]);
         setPermissions([]);
         localStorage.removeItem("loginAt");
@@ -137,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isSuperAdmin =
     roles.includes("admin") || (profile?.sgc_id ?? "").trim().toUpperCase() === "SGC02931";
   const isAdmin = isSuperAdmin;
-  const isCompanyAdmin = roles.includes("company_admin");
+  const isCompanyAdmin = roles.includes("company_admin") || roles.includes("manager") || companyAdminMatch;
   const isManager = roles.includes("manager");
   const isSupervisor = roles.includes("supervisor");
   const isStaff = roles.includes("staff");

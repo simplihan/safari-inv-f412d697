@@ -35,9 +35,9 @@ export const Route = createFileRoute("/app/staff")({
 });
 
 function Staff() {
-  const { user, profile, canManage, isAdmin, isSuperAdmin, isManager, hasPermission, hasEditPermission, hasGlobalPermission } = useAuth();
+  const { user, profile, canManage, isAdmin, isSuperAdmin, isManager, isCompanyAdmin, hasPermission, hasEditPermission, hasGlobalPermission } = useAuth();
   const allowed = canManage || hasPermission("manage_staff");
-  const canEdit = isAdmin || isManager || hasEditPermission("manage_staff");
+  const canEdit = isAdmin || isManager || isCompanyAdmin || hasEditPermission("manage_staff");
   const setActive = useServerFn(adminSetActive);
   const deleteUser = useServerFn(adminDeleteUser);
   const [rows, setRows] = useState<any[]>([]);
@@ -71,17 +71,34 @@ function Staff() {
   const [permTarget, setPermTarget] = useState<any | null>(null);
 
   const load = async () => {
-    const { data: profiles } = await supabase.from("profiles").select("*").order("full_name");
-    const { data: roles } = await supabase.from("user_roles").select("user_id, role");
+    const scopedCompanyId = !isAdmin && isCompanyAdmin ? profile?.company_id ?? null : null;
+    let profilesQuery = supabase.from("profiles").select("*").order("full_name");
+    if (scopedCompanyId) profilesQuery = profilesQuery.eq("company_id", scopedCompanyId);
+    const { data: profiles } = await profilesQuery;
+    const visibleProfiles = (profiles ?? []).filter((p: any) => {
+      if (!scopedCompanyId) return true;
+      if ((p.sgc_id ?? "").trim().toUpperCase() === "SGC02931") return false;
+      return p.company_id === scopedCompanyId;
+    });
+    const visibleIds = visibleProfiles.map((p: any) => p.id);
+    let rolesQuery = supabase.from("user_roles").select("user_id, role");
+    if (scopedCompanyId) {
+      if (visibleIds.length === 0) {
+        setRows([]);
+        return;
+      }
+      rolesQuery = rolesQuery.in("user_id", visibleIds);
+    }
+    const { data: roles } = await rolesQuery;
     const roleMap = new Map<string, string[]>();
     (roles ?? []).forEach((r: any) => {
       const arr = roleMap.get(r.user_id) ?? [];
       arr.push(r.role); roleMap.set(r.user_id, arr);
     });
-    setRows((profiles ?? []).map((p: any) => ({ ...p, roles: roleMap.get(p.id) ?? [] })));
+    setRows(visibleProfiles.map((p: any) => ({ ...p, roles: roleMap.get(p.id) ?? [] })));
   };
 
-  useEffect(() => { load(); }, [isAdmin]);
+  useEffect(() => { load(); }, [isAdmin, isCompanyAdmin, profile?.company_id]);
   if (!allowed) return <Navigate to="/app/dashboard" />;
 
   const filtered = rows.filter((r) =>
@@ -231,7 +248,7 @@ function Staff() {
       <EditDialog user={editing} onClose={() => setEditing(null)} onSaved={load} isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} canEditEmail={isAdmin || isManager} />
       {creating && <AddUserErrorBoundary onClose={() => setCreating(false)}><CreateDialog
         isAdmin={isAdmin}
-        canAssignAnyDepartment={isAdmin || (!isManager && (hasGlobalPermission("manage_staff") || hasGlobalPermission("cross_department")))}
+        canAssignAnyDepartment={isAdmin || isCompanyAdmin || (!isManager && (hasGlobalPermission("manage_staff") || hasGlobalPermission("cross_department")))}
         userId={user?.id ?? ""}
         primaryDepartment={profile?.department ?? null}
         defaultCompanyId={(profile as any)?.company_id ?? null}
