@@ -133,6 +133,13 @@ function roleLabel(role: string) {
   return "Staff";
 }
 
+function normalizeAdminUserId(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "none" || trimmed === "null" || trimmed === "undefined") return null;
+  return trimmed;
+}
+
 function CompanyPortal() {
   const { user, isSuperAdmin } = useAuth();
   if (!isSuperAdmin) return <Navigate to="/app" replace />;
@@ -264,6 +271,20 @@ function CompanyPortal() {
     },
   });
 
+  const assignableUsersQuery = useQuery({
+    queryKey: ["company-assignable-users"],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name, email, status")
+        .neq("status", "rejected")
+        .order("full_name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const rolesQuery = useQuery({
     queryKey: ["company-roles", companyId],
     enabled: !!companyId,
@@ -342,6 +363,7 @@ function CompanyPortal() {
   }, [companyQuery.data]);
 
   const employees = employeesQuery.data ?? [];
+  const assignableUsers = assignableUsersQuery.data ?? [];
   const departments = deptsQuery.data ?? [];
   const roleMap = rolesQuery.data;
   const userRules = rulesQuery.data ?? [];
@@ -360,6 +382,7 @@ function CompanyPortal() {
       qc.invalidateQueries({ queryKey: ["company-seat-usage", companyId] }),
       qc.invalidateQueries({ queryKey: ["company-employees", companyId] }),
       qc.invalidateQueries({ queryKey: ["company-roles", companyId] }),
+      qc.invalidateQueries({ queryKey: ["company-assignable-users"] }),
       qc.invalidateQueries({ queryKey: ["super-admin-companies"] }),
       qc.invalidateQueries({ queryKey: ["all-company-usage"] }),
     ]);
@@ -463,42 +486,68 @@ function CompanyPortal() {
     }
   };
 
-  const changeCorporateAdmin = async (employeeId: string | null) => {
+  const changeCorporateAdmin = async (rawEmployeeId: string | null | undefined) => {
     if (!companyId || !companyQuery.data) return;
-    const previous = companyQuery.data.manager_user_id ?? null;
-    if (employeeId) {
-      if (!employees.some((employee) => employee.id === employeeId)) {
-        throw new Error("Choose a team member from this company.");
+    const selectedAdminId = normalizeAdminUserId(rawEmployeeId);
+    const previous = normalizeAdminUserId(companyQuery.data.admin_user_id ?? companyQuery.data.manager_user_id);
+
+    if (selectedAdminId) {
+      if (!assignableUsers.some((profile) => profile.id === selectedAdminId)) {
+        throw new Error("Choose a valid user account.");
       }
-      await applyUserRole(employeeId, "company_admin");
+      const [{ error: profileError }, { data: targetProfile, error: targetProfileError }, { data: targetRoles, error: targetRolesError }] = await Promise.all([
+        supabase.from("profiles").update({ company_id: companyId }).eq("id", selectedAdminId),
+        supabase.from("profiles").select("sgc_id").eq("id", selectedAdminId).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", selectedAdminId),
+      ]);
+      if (profileError) throw new Error(profileError.message);
+      if (targetProfileError) throw new Error(targetProfileError.message);
+      if (targetRolesError) throw new Error(targetRolesError.message);
+
+      const roleNames = (targetRoles ?? []).map((row) => row.role as string);
+      const isProtectedSuperAdmin =
+        (targetProfile?.sgc_id ?? "").trim().toUpperCase() === "SGC02931" || roleNames.includes("admin");
+      if (!isProtectedSuperAdmin) {
+        const { error: roleError } = await supabase
+          .from("user_roles")
+          .upsert({ user_id: selectedAdminId, role: "company_admin" }, { onConflict: "user_id,role" });
+        if (roleError) throw new Error(roleError.message);
+      }
     }
-    const { error } = await supabase
+
+    const { error: companyError } = await supabase
       .from("companies")
-      .update({ manager_user_id: employeeId })
-      .eq("id", companyId);
-    if (error) throw error;
-    if (previous && previous !== employeeId) {
-      const { data: previousRoles, error: previousError } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", previous);
-      if (previousError) throw previousError;
-      const roles = (previousRoles ?? []).map((row) => row.role);
-      if (!roles.includes("admin") && roles.includes("company_admin")) {
+      .update({ admin_user_id: selectedAdminId, manager_user_id: selectedAdminId })
+      .eq("id", companyId)
+      .select("id");
+    if (companyError) throw new Error(companyError.message);
+
+    if (previous && previous !== selectedAdminId) {
+      const [{ data: previousRoles, error: previousError }, { data: previousProfile }] = await Promise.all([
+        supabase.from("user_roles").select("role").eq("user_id", previous),
+        supabase.from("profiles").select("sgc_id").eq("id", previous).maybeSingle(),
+      ]);
+      if (previousError) throw new Error(previousError.message);
+      const roles = (previousRoles ?? []).map((row) => row.role as string);
+      const previousIsProtected =
+        (previousProfile?.sgc_id ?? "").trim().toUpperCase() === "SGC02931" || roles.includes("admin");
+      if (!previousIsProtected && roles.includes("company_admin")) {
         await applyUserRole(previous, "staff");
       }
     }
   };
 
-  const assignCorporateAdmin = async (employeeId: string | null) => {
+  const assignCorporateAdmin = async (rawEmployeeId: string | null | undefined) => {
     if (roleBusyId) return;
-    setRoleBusyId(employeeId ?? "none");
+    const selectedAdminId = normalizeAdminUserId(rawEmployeeId);
+    setRoleBusyId(selectedAdminId ?? "none");
     try {
-      await changeCorporateAdmin(employeeId);
-      toast.success(employeeId ? "Corporate Admin updated" : "Corporate Admin cleared");
+      await changeCorporateAdmin(selectedAdminId);
+      toast.success(selectedAdminId ? "Corporate Admin updated" : "Corporate Admin cleared");
       await invalidateCompany();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to update Corporate Admin.");
+      const message = error instanceof Error ? error.message : String(error);
+      toast.error(`Unable to update Corporate Admin: ${message}`);
     } finally {
       setRoleBusyId(null);
     }
@@ -512,12 +561,12 @@ function CompanyPortal() {
         await changeCorporateAdmin(employee.id);
       } else {
         await applyUserRole(employee.id, role);
-        if (companyQuery.data?.manager_user_id === employee.id) {
+        if (companyQuery.data?.manager_user_id === employee.id || companyQuery.data?.admin_user_id === employee.id) {
           const { error } = await supabase
             .from("companies")
-            .update({ manager_user_id: null })
+            .update({ admin_user_id: null, manager_user_id: null })
             .eq("id", companyId);
-          if (error) throw error;
+          if (error) throw new Error(error.message);
         }
       }
       toast.success("Role updated");
@@ -1151,21 +1200,21 @@ function CompanyPortal() {
                     <div className="min-w-[220px] flex-1">
                       <Label>Assigned Corporate Admin</Label>
                       <Select
-                        value={selectedCompany.manager_user_id ?? "none"}
-                        onValueChange={(value) => void assignCorporateAdmin(value === "none" ? null : value)}
-                        disabled={roleBusyId !== null || employees.length === 0}
+                        value={normalizeAdminUserId(selectedCompany.admin_user_id ?? selectedCompany.manager_user_id) ?? "none"}
+                        onValueChange={(value) => void assignCorporateAdmin(normalizeAdminUserId(value))}
+                        disabled={roleBusyId !== null || assignableUsers.length === 0}
                       >
-                        <SelectTrigger className="mt-1"><SelectValue placeholder="Select team member" /></SelectTrigger>
+                        <SelectTrigger className="mt-1"><SelectValue placeholder="Select user" /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="none">Unassigned</SelectItem>
-                          {employees.map((employee) => (
-                            <SelectItem key={employee.id} value={employee.id}>
-                              {employee.full_name}{employee.email ? ` · ${employee.email}` : ""}
+                          {assignableUsers.map((profile) => (
+                            <SelectItem key={profile.id} value={profile.id}>
+                              {profile.full_name}{profile.email ? ` · ${profile.email}` : ""}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      {employees.length === 0 && <p className="mt-1 text-xs text-muted-foreground">Add a team member first to assign a Corporate Admin.</p>}
+                      {assignableUsers.length === 0 && <p className="mt-1 text-xs text-muted-foreground">No user accounts available to assign.</p>}
                     </div>
                   </div>
                 </div>
@@ -1289,7 +1338,7 @@ function CompanyPortal() {
                       {employees.map((employee) => {
                         const roles = roleMap?.get(employee.id) ?? [];
                         const isGlobalAdmin = roles.includes("admin");
-                        const isManager = selectedCompany.manager_user_id === employee.id;
+                        const isManager = selectedCompany.manager_user_id === employee.id || selectedCompany.admin_user_id === employee.id;
                         const selectedRole = isGlobalAdmin ? "admin" : isManager || roles.includes("company_admin") ? "company_admin" : roles.includes("supervisor") ? "supervisor" : "staff";
                         const hasRule = userRules.some((rule) => rule.user_id === employee.id);
                         const departmentValue = employee.department ?? "unassigned";

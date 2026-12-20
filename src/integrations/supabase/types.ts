@@ -136,6 +136,7 @@ export type Database = {
       companies: {
         Row: {
           address: string | null
+          admin_user_id: string | null
           company_code: string | null
           contact_email: string | null
           contact_phone: string | null
@@ -160,6 +161,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          admin_user_id?: string | null
           company_code?: string | null
           contact_email?: string | null
           contact_phone?: string | null
@@ -183,6 +185,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          admin_user_id?: string | null
           company_code?: string | null
           contact_email?: string | null
           contact_phone?: string | null

@@ -1,6 +1,6 @@
 import { friendlyError } from "@/lib/friendly-error";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Component, type ReactNode, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent } from "@/components/ui/card";
@@ -229,14 +229,15 @@ function Staff() {
         ); })}
       </div>
       <EditDialog user={editing} onClose={() => setEditing(null)} onSaved={load} isAdmin={isAdmin} canEditEmail={isAdmin || isManager} />
-      {creating && <CreateDialog
+      {creating && <AddUserErrorBoundary onClose={() => setCreating(false)}><CreateDialog
         isAdmin={isAdmin}
         canAssignAnyDepartment={isAdmin || (!isManager && (hasGlobalPermission("manage_staff") || hasGlobalPermission("cross_department")))}
         userId={user?.id ?? ""}
         primaryDepartment={profile?.department ?? null}
+        defaultCompanyId={(profile as any)?.company_id ?? null}
         onClose={() => setCreating(false)}
         onCreated={load}
-      />}
+      /></AddUserErrorBoundary>}
       {permTarget && <PermissionsDialog user={permTarget} onClose={() => setPermTarget(null)} />}
       <ConfirmationCard open={!!deleteTarget} title={`Permanently delete ${deleteTarget?.full_name ?? "user"}?`} description="Their account, activity, chats and login history will be removed. This cannot be undone." label="Delete permanently" destructive onCancel={() => setDeleteTarget(null)} onConfirm={async () => { if (deleteTarget) await removeUser(deleteTarget); }} />
     </div>
@@ -255,6 +256,7 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
   const updateEmailFn = useServerFn(adminUpdateEmail);
   const setDeptsFn = useServerFn(adminSetDepartments);
   const { names: deptNames } = useDepartments();
+  const safeDeptNames = Array.isArray(deptNames) ? deptNames : [];
   useEffect(() => {
     if (user) {
       setForm({
@@ -396,7 +398,7 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
               <SelectTrigger><SelectValue placeholder="None / Platform Super Admin" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">None / Platform Super Admin</SelectItem>
-                {deptNames.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                {safeDeptNames.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -436,7 +438,7 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
               <div>
               <Label>Departments (multi-select)</Label>
               <div className="grid grid-cols-2 gap-1.5 mt-1">
-                {deptNames.map((d) => (
+                {safeDeptNames.map((d) => (
                   <label key={d} className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 cursor-pointer hover:bg-muted/40">
                     <Checkbox checked={extraDepts.includes(d)} onCheckedChange={() => toggleDept(d)} />
                     <span className="text-sm truncate">{d}</span>
@@ -466,21 +468,44 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
   );
 }
 
-function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartment, onClose, onCreated }: {
+function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartment, defaultCompanyId, onClose, onCreated }: {
   isAdmin: boolean; canAssignAnyDepartment: boolean; userId: string; primaryDepartment: string | null;
+  defaultCompanyId?: string | null;
   onClose: () => void; onCreated: () => void;
 }) {
   const createFn = useServerFn(adminCreateUser);
   const { names: deptNames, loading: departmentsLoading } = useDepartments();
-  const allDepartmentNames = [...new Set((deptNames ?? []).filter((name): name is string => typeof name === "string" && name.trim().length > 0))];
+  const safeDeptNames = Array.isArray(deptNames) ? deptNames : [];
+  const allDepartmentNames = [...new Set(safeDeptNames.filter((name): name is string => typeof name === "string" && name.trim().length > 0))];
+  const [companies, setCompanies] = useState<{ id: string; name: string; status: string }[]>([]);
+  const safeCompanies = Array.isArray(companies) ? companies : [];
   const [assignedDepartments, setAssignedDepartments] = useState<string[]>(primaryDepartment ? [primaryDepartment] : []);
   const [departmentScopeLoading, setDepartmentScopeLoading] = useState(!canAssignAnyDepartment);
   const [form, setForm] = useState({
-    full_name: "", email: "", password: "", sgc_id: "", mobile: "", gender: "",
-    department: "",
+    full_name: "", email: "", password: "", sgc_id: "", mobile: "", gender: "none",
+    department: "none",
+    company_id: "",
     role: "staff" as "admin" | "manager" | "supervisor" | "staff",
     status: "approved" as "approved" | "pending" | "rejected",
   });
+  useEffect(() => {
+    let cancelled = false;
+    supabase.from("companies").select("id, name, status").order("name").then(({ data, error }) => {
+      if (cancelled) return;
+      setCompanies(error ? [] : ((data ?? []) as { id: string; name: string; status: string }[]));
+    });
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => {
+    if (form.company_id) return;
+    const fallback =
+      safeCompanies.find((company) => company.name?.trim().toLowerCase() === "safari hypermart") ??
+      safeCompanies.find((company) => company.status === "active") ??
+      safeCompanies[0];
+    const nextId = defaultCompanyId || fallback?.id || "";
+    if (nextId) setForm((current) => (current.company_id ? current : { ...current, company_id: nextId }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companies, defaultCompanyId]);
   useEffect(() => {
     let cancelled = false;
     if (canAssignAnyDepartment || !userId) {
@@ -497,14 +522,15 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
   }, [canAssignAnyDepartment, userId, primaryDepartment]);
   const allowedDepartmentNames = canAssignAnyDepartment ? null : new Set(assignedDepartments);
   const departmentOptions = allDepartmentNames.filter((name) => !allowedDepartmentNames || allowedDepartmentNames.has(name));
-  const departmentOptionsKey = departmentOptions.join("\u0000");
+  const safeDepartmentOptions = Array.isArray(departmentOptions) ? departmentOptions : [];
+  const departmentOptionsKey = safeDepartmentOptions.join("\u0000");
   const departmentLoading = departmentsLoading || departmentScopeLoading;
   useEffect(() => {
     setForm((current) => {
       if (current.role === "admin") return current;
-      return departmentOptions.includes(current.department)
+      return safeDepartmentOptions.includes(current.department)
         ? current
-        : { ...current, department: departmentOptions[0] ?? "" };
+        : { ...current, department: safeDepartmentOptions[0] ?? "none" };
     });
   }, [departmentOptionsKey]);
   const roleOptions: { value: "admin" | "manager" | "supervisor" | "staff"; label: string }[] = isAdmin
@@ -521,18 +547,32 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
     if (!form.email || form.password.length < 8 || !form.full_name || !form.sgc_id) {
       return toast.error("Fill name, employee number, email and 8+ char password");
     }
-    if (form.role !== "admin") {
-      if (!departmentOptions.length) return toast.error("No departments are available. Add a department before creating a user.");
-      if (!form.department || !departmentOptions.includes(form.department)) return toast.error("Choose a valid department.");
+    const selectedDepartment = form.department && form.department !== "none" ? form.department : null;
+    if (form.role !== "admin" && form.department !== "none") {
+      if (!safeDepartmentOptions.length) return toast.error("No departments are available. Add a department before creating a user.");
+      if (!selectedDepartment || !safeDepartmentOptions.includes(selectedDepartment)) return toast.error("Choose a valid department.");
     }
     setBusy(true);
     try {
-      await createFn({ data: { ...form, department: form.department || null, mobile: form.mobile || null } });
+      await createFn({
+        data: {
+          full_name: form.full_name,
+          email: form.email,
+          password: form.password,
+          sgc_id: form.sgc_id,
+          mobile: form.mobile || null,
+          gender: form.gender === "none" || !form.gender ? null : (form.gender as "Male" | "Female" | "Other"),
+          department: selectedDepartment,
+          company_id: form.company_id || null,
+          role: form.role,
+          status: form.status,
+        },
+      });
       toast.success("User created");
-      onCreated();
+      await onCreated();
       onClose();
     } catch (e: any) {
-      toast.error(friendlyError(e));
+      toast.error(e?.message || friendlyError(e) || "Unable to create user.");
     } finally { setBusy(false); }
   };
 
@@ -546,7 +586,7 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
           <div><Label>Employee Number</Label><Input value={form.sgc_id} onChange={(e) => setForm({ ...form, sgc_id: e.target.value })} /></div>
           <div>
             <Label>Gender</Label>
-            <Select value={form.gender || "none"} onValueChange={(gender) => setForm((current) => ({ ...current, gender: gender === "none" ? "" : gender }))}>
+            <Select value={form.gender || "none"} onValueChange={(gender) => setForm((current) => ({ ...current, gender: gender || "none" }))}>
               <SelectTrigger><SelectValue placeholder="Not specified" /></SelectTrigger>
               <SelectContent><SelectItem value="none">Not specified</SelectItem><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
             </Select>
@@ -554,20 +594,30 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
           <div><Label>Mobile</Label><Input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} /></div>
           <div><Label>Initial password</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="8+ characters" /></div>
           <div>
+            <Label>Company</Label>
+            <Select value={form.company_id || "none"} onValueChange={(company_id) => setForm((current) => ({ ...current, company_id: company_id === "none" ? "" : company_id }))}>
+              <SelectTrigger><SelectValue placeholder="No company" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No company</SelectItem>
+                {safeCompanies.map((company) => <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
             <Label>Department</Label>
             <Select
-              value={form.department || "__none__"}
-              onValueChange={(department) => setForm((current) => ({ ...current, department: department === "__none__" ? "" : department }))}
-              disabled={departmentLoading || (!isAdmin && !departmentOptions.length)}
+              value={form.department || "none"}
+              onValueChange={(department) => setForm((current) => ({ ...current, department: department || "none" }))}
+              disabled={departmentLoading || (!isAdmin && !safeDepartmentOptions.length)}
             >
               <SelectTrigger><SelectValue placeholder="None / Platform Super Admin" /></SelectTrigger>
               <SelectContent>
-                {isAdmin && <SelectItem value="__none__">None / Platform Super Admin</SelectItem>}
-                {departmentOptions.map((department) => <SelectItem key={department} value={department}>{department}</SelectItem>)}
+                <SelectItem value="none">None / Platform Super Admin</SelectItem>
+                {safeDepartmentOptions.map((department) => <SelectItem key={department} value={department}>{department}</SelectItem>)}
               </SelectContent>
             </Select>
             {departmentLoading && <p className="mt-1 text-xs text-muted-foreground">Loading your department access…</p>}
-            {!departmentLoading && !departmentOptions.length && !isAdmin && <p className="mt-1 text-xs text-muted-foreground">No departments are available in your scope.</p>}
+            {!departmentLoading && !safeDepartmentOptions.length && !isAdmin && <p className="mt-1 text-xs text-muted-foreground">No departments are available in your scope.</p>}
           </div>
           <div>
             <Label>Role</Label>
@@ -577,7 +627,7 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
                 setForm((current) => ({
                   ...current,
                   role,
-                  department: role === "admin" ? "" : current.department || departmentOptions[0] || "",
+                  department: role === "admin" ? "none" : current.department || safeDepartmentOptions[0] || "none",
                 }))
               }
             >
@@ -601,13 +651,39 @@ function CreateDialog({ isAdmin, canAssignAnyDepartment, userId, primaryDepartme
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button onClick={submit} disabled={busy || departmentLoading || (!isAdmin && !departmentOptions.length)} className="gradient-primary text-primary-foreground border-0">
+          <Button onClick={submit} disabled={busy || departmentLoading || (!isAdmin && !safeDepartmentOptions.length)} className="gradient-primary text-primary-foreground border-0">
             {busy ? "Creating…" : "Create user"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+class AddUserErrorBoundary extends Component<{ children: ReactNode; onClose: () => void }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidCatch(error: Error) {
+    console.error("Add user dialog failed", error);
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <Dialog open onOpenChange={this.props.onClose}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Unable to open Add user</DialogTitle></DialogHeader>
+            <p className="text-sm text-destructive break-words">{this.state.error.message || "Unexpected error while rendering the form."}</p>
+            <DialogFooter>
+              <Button variant="outline" onClick={this.props.onClose}>Close</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      );
+    }
+    return this.props.children;
+  }
 }
 const PERMISSION_LABELS: { key: string; label: string; desc: string }[] = [
   { key: "view_reports", label: "View Reports", desc: "Access the Reports & Analytics page." },
