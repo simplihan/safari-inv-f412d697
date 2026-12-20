@@ -1,9 +1,11 @@
+import { isUnlimitedRecord } from "@/lib/unlimited";
+
 type CurrentSubscription = { plan_id: string; status: string; expires_at: string | null };
 type Trial = { expires_at: string };
 type PlanName = { id: string; name: string };
 
 export function staffPlanStatus(subscription: CurrentSubscription | null, trial: Trial | null, plans: readonly PlanName[], now = Date.now()) {
-  if (subscription?.status === "active" && subscription.plan_id === "unlimited") {
+  if (isUnlimitedRecord(subscription)) {
     return { kind: "unlimited", name: "Unlimited", expiresAt: null } as const;
   }
   if (subscription?.status === "active" && subscription.expires_at && Date.parse(subscription.expires_at) > now) {

@@ -4,6 +4,7 @@ import { CalendarClock, Search, ShieldAlert, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { editUserPlanAndDate } from "@/lib/subscriptions";
+import { isUnlimitedRecord } from "@/lib/unlimited";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -92,8 +93,8 @@ function UserSubscriptionCard({ profile, subscription, plans, snapshot, onChange
 }) {
   const [planId, setPlanId] = useState(subscription?.plan_id ?? plans[0]?.id ?? "trial");
   const initialExpiry = () => {
+    if (isUnlimitedRecord(subscription) || subscription?.plan_id === "unlimited") return localDateTime("2099-12-31T23:59:59Z");
     if (subscription?.expires_at) return localDateTime(subscription.expires_at);
-    if (subscription?.plan_id === "unlimited") return "";
     const defaultDays = plans.find((plan) => plan.id === subscription?.plan_id)?.duration_days
       ?? (subscription?.plan_id === "trial" ? 3 : plans[0]?.duration_days);
     if (!defaultDays) return "";
@@ -116,15 +117,16 @@ function UserSubscriptionCard({ profile, subscription, plans, snapshot, onChange
     : snapshot?.plan_id === planId && subscription?.plan_id === planId ? snapshot.plan_name
     : selectedPlan?.name ?? planId;
   const expiry = subscription?.expires_at ? new Date(subscription.expires_at) : null;
-  const isCurrent = subscription?.status === "active" && (subscription.plan_id === "unlimited" || (!!expiry && expiry.getTime() > Date.now()));
+  const isCurrent = subscription?.status === "active" && (isUnlimitedRecord(subscription) || (!!expiry && expiry.getTime() > Date.now()));
   const protectedActive = isCurrent && ["monthly", "yearly"].includes(subscription?.plan_id ?? "");
-  const currentName = snapshot && snapshot.plan_id === subscription?.plan_id
+  const currentName = subscription?.plan_id === "unlimited" ? "Unlimited"
+    : snapshot && snapshot.plan_id === subscription?.plan_id
     ? snapshot.plan_name
     : currentPlan?.name ?? subscription?.plan_id ?? "No plan";
 
   const selectPlan = (nextId: string) => {
     setPlanId(nextId);
-    if (nextId === "unlimited") { setExpiresAt(""); return; }
+    if (nextId === "unlimited") { setExpiresAt(localDateTime("2099-12-31T23:59:59Z")); return; }
     const days = nextId === "trial" ? 3 : plans.find((plan) => plan.id === nextId)?.duration_days;
     if (!days) return;
     const existing = subscription?.expires_at ? new Date(subscription.expires_at) : null;
@@ -135,7 +137,18 @@ function UserSubscriptionCard({ profile, subscription, plans, snapshot, onChange
 
   const save = async () => {
     if (!planId) return toast.error("Choose a plan.");
-    if (planId !== "unlimited" && !expiresAt) return toast.error("Set an expiry date and time.");
+    if (planId === "unlimited") {
+      setBusy(true);
+      const { error } = await supabase.rpc("set_unlimited_subscription", { _user_id: profile.id, _enabled: true });
+      setBusy(false);
+      if (error) return toast.error(error.message || "Unable to grant unlimited access.");
+      toast.success("Unlimited access granted through 2099.");
+      setPlanId("unlimited");
+      setExpiresAt(localDateTime("2099-12-31T23:59:59Z"));
+      await onChanged();
+      return;
+    }
+    if (!expiresAt) return toast.error("Set an expiry date and time.");
     if (planId === subscription?.plan_id && protectedActive && expiresAt && new Date(expiresAt).getTime() < (expiry?.getTime() ?? 0)) {
       return toast.error("This active plan cannot be shortened while keeping the same plan. Choose a different plan to explicitly change it.");
     }
@@ -181,12 +194,13 @@ function UserSubscriptionCard({ profile, subscription, plans, snapshot, onChange
       <div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><UserRound className="h-5 w-5" /></span><div className="min-w-0"><h3 className="break-words font-semibold">{profile.full_name || "Unnamed user"}</h3><p className="break-all text-sm text-muted-foreground">{profile.email}</p></div></div>
       <Badge variant={isCurrent ? "default" : "secondary"} className="rounded-full">{currentName}{subscription?.status === "active" && !isCurrent ? " · Expired" : ""}</Badge>
     </div>
-    <p className="text-xs text-muted-foreground">{subscription?.plan_id === "unlimited" && subscription.status === "active" ? "No expiry date set · Unlimited access" : expiry ? `Valid until ${expiry.toLocaleString()}` : "No expiry date set"}{snapshot?.plan_id === subscription?.plan_id && isCurrent ? " · Existing plan details preserved" : ""}</p>
+    <p className="text-xs text-muted-foreground">{isUnlimitedRecord(subscription) ? "Unlimited access · Subscription expiry 2099-12-31 23:59:59 UTC" : expiry ? `Valid until ${expiry.toLocaleString()}` : "No expiry date set"}{snapshot?.plan_id === subscription?.plan_id && isCurrent ? " · Existing plan details preserved" : ""}</p>
 
     <div className="grid gap-4 border-t border-border pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.8fr)]">
       <div className="space-y-3">
         <div><Label>Plan</Label><Select value={planId} onValueChange={selectPlan}><SelectTrigger className="mt-1"><SelectValue placeholder="Choose a plan" /></SelectTrigger><SelectContent>
           {plans.map((plan) => <SelectItem key={plan.id} value={plan.id}>{plan.name}{!plan.is_active ? " · Inactive / grandfathered" : ""}</SelectItem>)}
+          <SelectItem value="unlimited">Unlimited</SelectItem>
           <SelectItem value="trial">3-Day Trial</SelectItem>
           {!plans.some((plan) => plan.id === subscription?.plan_id) && subscription?.plan_id && subscription.plan_id !== "trial" && <SelectItem value={subscription.plan_id}>{snapshot?.plan_name ?? subscription.plan_id} · Existing plan</SelectItem>}
         </SelectContent></Select></div>

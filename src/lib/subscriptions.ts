@@ -2,6 +2,9 @@ import { z } from "zod";
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { evaluateSubscription, isUnlimitedRecord } from "@/lib/unlimited";
+
+export { evaluateSubscription, isUnlimitedRecord };
 
 export type Plan = Database["public"]["Tables"]["subscription_plans"]["Row"];
 export type PaymentSettings = Database["public"]["Tables"]["payment_settings"]["Row"];
@@ -50,11 +53,9 @@ export const planSchema = z.object({
 export const referenceSchema = z.string().trim().min(3, "Enter a transaction reference of at least 3 characters.").max(150);
 export const qar = (amount: number) => `${new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(amount)} QAR`;
 export const featuresOf = (plan: Plan): string[] => Array.isArray(plan.features) ? plan.features.filter((v): v is string => typeof v === "string") : [];
-export const isUnlimitedSubscription = (subscription: Subscription | null) =>
-  subscription?.status === "active" && subscription.plan_id === "unlimited";
+export const isUnlimitedSubscription = (subscription: unknown) => isUnlimitedRecord(subscription);
 export const isSubscriptionActive = (subscription: Subscription | null, now = Date.now()) =>
-  isUnlimitedSubscription(subscription) ||
-  (subscription?.status === "active" && !!subscription.expires_at && Date.parse(subscription.expires_at) > now);
+  evaluateSubscription(subscription, { now }).isActive;
 export const paymentReady = (settings: PaymentSettings | null) => !!(settings?.ooredoo_qr_url && settings.ooredoo_number && settings.upi_qr_url && settings.upi_id);
 export function paymentError(error: unknown): string {
   const message = (error as { message?: string })?.message ?? "";
@@ -94,7 +95,7 @@ export async function paymentImageUrl(bucket: "payment-proofs" | "payment-qr", p
 export const subscriptionOptions = (userId: string) => queryOptions({
   queryKey: ["subscriptions", "overview", userId],
   queryFn: async () => {
-    const [plans, settings, requests, subscription, methods, trial, planSnapshot] = await Promise.all([
+    const [plans, settings, requests, subscription, methods, trial, planSnapshot, profile] = await Promise.all([
       supabase.from("subscription_plans").select("*").order("duration_days"),
       supabase.from("payment_settings").select("*").single(),
       supabase.from("payment_requests").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
@@ -102,14 +103,19 @@ export const subscriptionOptions = (userId: string) => queryOptions({
       supabase.from("payment_methods").select("*").eq("active", true).order("created_at"),
       supabase.from("subscription_trials").select("*").eq("user_id", userId).maybeSingle(),
       supabase.from("user_subscription_plan_snapshots").select("*").eq("user_id", userId).maybeSingle(),
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
     ]);
-    for (const result of [plans, settings, requests, subscription, methods, trial, planSnapshot]) if (result.error) throw new Error("Unable to load subscription information.");
+    for (const result of [plans, settings, requests, subscription, methods, trial, planSnapshot, profile]) if (result.error) throw new Error("Unable to load subscription information.");
+    const profileRow = profile.data as (Record<string, unknown> & { company_id?: string | null }) | null;
+    const companyRow = profileRow?.company_id
+      ? (await supabase.from("companies").select("*").eq("id", profileRow.company_id).maybeSingle()).data
+      : null;
     const config = settings.data;
     const [ooredooImage, upiImage] = config ? await Promise.all([
       paymentImageUrl("payment-qr", config.ooredoo_qr_url), paymentImageUrl("payment-qr", config.upi_qr_url),
     ]) : ["", ""];
     const paymentMethods = await Promise.all((methods.data ?? []).map(async (method) => ({ ...method, image: await paymentImageUrl("payment-qr", method.qr_path) })));
-    return { plans: plans.data ?? [], settings: config, requests: requests.data ?? [], subscription: subscription.data, ooredooImage, upiImage, paymentMethods, trial: trial.data, planSnapshot: planSnapshot.data };
+    return { plans: plans.data ?? [], settings: config, requests: requests.data ?? [], subscription: subscription.data, ooredooImage, upiImage, paymentMethods, trial: trial.data, planSnapshot: planSnapshot.data, profile: profileRow, company: companyRow };
   }, staleTime: 5000, refetchInterval: 15000, refetchOnWindowFocus: true,
 });
 

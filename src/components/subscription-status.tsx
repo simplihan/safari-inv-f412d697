@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Clock, CreditCard, CheckCircle2, Infinity as InfinityIcon } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { subscriptionOptions, isSubscriptionActive, isUnlimitedSubscription, featuresOf, qar } from "@/lib/subscriptions";
+import { subscriptionOptions, evaluateSubscription, isUnlimitedSubscription, featuresOf, qar } from "@/lib/subscriptions";
 
 export function SubscriptionStatus() {
   const { user, isAdmin } = useAuth();
@@ -11,8 +11,13 @@ export function SubscriptionStatus() {
   if (!user || isAdmin) return null;
   const pending = query.data?.requests.find((r) => r.status === "pending");
   const subscription = query.data?.subscription ?? null;
-  const unlimited = isUnlimitedSubscription(subscription);
-  const active = isSubscriptionActive(subscription);
+  const evaluated = evaluateSubscription(subscription, {
+    user: query.data?.profile,
+    company: query.data?.company,
+    trialEndsAt: query.data?.trial?.expires_at ?? null,
+  });
+  const unlimited = evaluated.status === "unlimited" || isUnlimitedSubscription(subscription);
+  const active = evaluated.isActive;
   const latest = query.data?.requests[0];
   const savedPlan = query.data?.planSnapshot;
   const entitledPlan = subscription ? query.data?.plans.find((plan) => plan.id === subscription.plan_id) : undefined;
@@ -31,7 +36,7 @@ export function SubscriptionStatus() {
           {query.isPending ? <p className="text-sm text-muted-foreground">Loading…</p> : query.isError ? <Button size="sm" variant="outline" onClick={() => query.refetch()}>Retry subscription status</Button> : unlimited ? <p className="text-sm text-muted-foreground">No payment or expiry date required.</p> : pending ? <>
             <p className="text-sm text-muted-foreground">Usually approved within 15–30 minutes</p>
             <p className="text-sm break-all">{pending.plan_name} · {qar(pending.amount_qar)} · Transaction ID: {pending.transaction_id}</p>
-          </> : active && subscription?.expires_at ? <><p className="text-sm text-muted-foreground">{currentPlanName} · Valid until {new Date(subscription.expires_at).toLocaleString()}</p>{currentFeatures.length > 0 && <ul className="mt-2 list-inside list-disc text-xs text-muted-foreground">{currentFeatures.map((feature) => <li key={feature}>{feature}</li>)}</ul>}</> : latest?.status === "rejected" ? <p className="text-sm text-destructive break-words">Payment rejected{latest.admin_note ? `: ${latest.admin_note}` : ". You can submit a new payment."}</p> : <p className="text-sm text-muted-foreground">{subscription ? "Subscription expired" : "No active subscription"}</p>}
+          </> : active && subscription?.expires_at ? <><p className="text-sm text-muted-foreground">{currentPlanName} · Valid until {new Date(subscription.expires_at).toLocaleString()}</p>{currentFeatures.length > 0 && <ul className="mt-2 list-inside list-disc text-xs text-muted-foreground">{currentFeatures.map((feature) => <li key={feature}>{feature}</li>)}</ul>}</> : evaluated.isTrial ? <p className="text-sm text-muted-foreground">3-day trial active · {query.data?.trial?.expires_at ? `Valid until ${new Date(query.data.trial.expires_at).toLocaleString()}` : ""}</p> : latest?.status === "rejected" ? <p className="text-sm text-destructive break-words">Payment rejected{latest.admin_note ? `: ${latest.admin_note}` : ". You can submit a new payment."}</p> : <p className="text-sm text-muted-foreground">{subscription ? "Subscription expired" : "No active subscription"}</p>}
         </div>
       </div>
       <Button asChild variant="outline"><Link to="/subscriptions"><CreditCard className="h-4 w-4 mr-2" />{pending ? "View payment" : "Plans & payments"}</Link></Button>

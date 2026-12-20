@@ -36,6 +36,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { RemindersBell } from "@/components/reminders-bell";
 import { NotificationsProvider } from "@/hooks/use-notifications";
+import { isUnlimitedRecord } from "@/lib/unlimited";
 import { BirthdayPrompt } from "@/components/birthday-prompt";
 import {
   DropdownMenu,
@@ -55,15 +56,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [unreadTotal, setUnreadTotal] = useState(0);
   const [clockNow, setClockNow] = useState(Date.now());
   const expiryQuery = useQuery({
-    queryKey: ["subscription-expiry-banner", user?.id],
+    queryKey: ["subscription-expiry-banner", user?.id, profile?.company_id],
     enabled: !!user && !isAdmin,
     queryFn: async () => {
-      const [subscription, trial] = await Promise.all([
-        supabase.from("user_subscriptions").select("plan_id, status, expires_at").eq("user_id", user!.id).maybeSingle(),
+      const [subscription, trial, profileResult] = await Promise.all([
+        supabase.from("user_subscriptions").select("*").eq("user_id", user!.id).maybeSingle(),
         supabase.from("subscription_trials").select("expires_at").eq("user_id", user!.id).maybeSingle(),
+        supabase.from("profiles").select("*").eq("id", user!.id).maybeSingle(),
       ]);
-      if (subscription.error || trial.error) throw new Error("Unable to load subscription expiry.");
-      return { subscription: subscription.data, trial: trial.data };
+      if (subscription.error || trial.error || profileResult.error) throw new Error("Unable to load subscription expiry.");
+      const profileRow = profileResult.data as (Record<string, unknown> & { company_id?: string | null }) | null;
+      const companyResult = profileRow?.company_id
+        ? await supabase.from("companies").select("*").eq("id", profileRow.company_id).maybeSingle()
+        : { data: null, error: null };
+      if (companyResult.error) throw new Error("Unable to load subscription expiry.");
+      return { subscription: subscription.data, trial: trial.data, profile: profileRow, company: companyResult.data };
     },
     refetchInterval: 60_000,
   });
@@ -72,11 +79,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer);
   }, []);
   const subscription = expiryQuery.data?.subscription;
+  const unlimitedEntitlement =
+    isUnlimitedRecord(subscription) ||
+    isUnlimitedRecord(expiryQuery.data?.profile) ||
+    isUnlimitedRecord(expiryQuery.data?.company);
   const trialExpiry = expiryQuery.data?.trial?.expires_at;
-  const onTrial = subscription?.plan_id === "trial" || (!!trialExpiry && Date.parse(trialExpiry) > clockNow);
-  const planExpiry = onTrial ? trialExpiry ?? subscription?.expires_at : subscription?.expires_at;
+  const onTrial = !unlimitedEntitlement && (subscription?.plan_id === "trial" || (!!trialExpiry && Date.parse(trialExpiry) > clockNow));
+  const planExpiry = unlimitedEntitlement ? null : onTrial ? trialExpiry ?? subscription?.expires_at : subscription?.expires_at;
   const remainingMs = planExpiry ? Date.parse(planExpiry) - clockNow : null;
-  const showExpiryBanner = (onTrial || subscription?.status === "active") && remainingMs !== null && remainingMs > 0 && remainingMs <= 72 * 60 * 60 * 1000;
+  const showExpiryBanner = !unlimitedEntitlement && (onTrial || subscription?.status === "active") && remainingMs !== null && remainingMs > 0 && remainingMs <= 72 * 60 * 60 * 1000;
   const countdown = remainingMs === null ? "" : `${String(Math.floor(remainingMs / 86_400_000)).padStart(2, "0")}d ${String(Math.floor((remainingMs % 86_400_000) / 3_600_000)).padStart(2, "0")}h ${String(Math.floor((remainingMs % 3_600_000) / 60_000)).padStart(2, "0")}m ${String(Math.floor((remainingMs % 60_000) / 1000)).padStart(2, "0")}s`;
 
   // App-wide presence heartbeat: keep last_seen_at fresh for any signed-in user
