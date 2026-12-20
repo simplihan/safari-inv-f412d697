@@ -133,6 +133,46 @@ function roleLabel(role: string) {
   return "Staff";
 }
 
+function employeeCodeForUser(user: any): string {
+  const direct = user?.employee_code ?? user?.employee_id ?? user?.emp_id ?? user?.sgc_id;
+  if (typeof direct === "string" && direct.trim()) return direct.trim();
+  const email = typeof user?.email === "string" ? user.email.trim() : "";
+  const at = email.indexOf("@");
+  if (at > 0) return email.slice(0, at).toUpperCase();
+  return "";
+}
+
+function formatUserWithEmployeeId(user: any): string {
+  const name = typeof user?.full_name === "string" ? user.full_name.trim() : "";
+  const code = employeeCodeForUser(user);
+  return code ? `${name} - ${code}` : name;
+}
+
+function buildCompanyCodePrefix(companyName: string): string {
+  const normalized = companyName.trim().toLowerCase().replace(/\s+/g, " ");
+  if (normalized === "safari hypermart") return "SHM";
+  const words = companyName.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "CMP";
+  if (words.length === 1) {
+    const letters = words[0].replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    return letters.slice(0, 3) || "CMP";
+  }
+  const initials = words
+    .slice(0, 3)
+    .map((word) => word.replace(/[^A-Za-z0-9]/g, "").charAt(0).toUpperCase())
+    .filter(Boolean)
+    .join("");
+  return initials || "CMP";
+}
+
+function slugifyCompanyName(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "company";
+}
+
 const LEAVE_TYPE_OPTIONS = [
   { value: "medical_off", label: "Medical Off" },
   { value: "halfday_off", label: "Halfday Off" },
@@ -327,7 +367,7 @@ function CompanyPortal() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, full_name, email, status")
+        .select("*")
         .neq("status", "rejected")
         .order("full_name");
       if (error) throw error;
@@ -448,7 +488,8 @@ function CompanyPortal() {
         .from("companies")
         .insert({
           name,
-          company_code: newCompany.company_code.trim() || null,
+          slug: generatedCompanySlug || null,
+          company_code: generatedCompanyCode || newCompany.company_code.trim() || null,
           contact_email: newCompany.contact_email.trim() || null,
           contact_phone: newCompany.contact_phone.trim() || null,
           address: newCompany.address.trim() || null,
@@ -926,6 +967,28 @@ function CompanyPortal() {
   const statusOptions = Array.from(new Set(["active", "trial", "suspended", companyForm.status].filter(Boolean)));
   const employeeNameById = new Map(employees.map((employee) => [employee.id, employee.full_name]));
   const unassignedStaff = assignableUsers.filter((profile) => !employees.some((employee) => employee.id === profile.id));
+  const maxCompanyCodeSuffix = (companiesQuery.data ?? []).reduce((max, company) => {
+    const match = (company.company_code ?? "").match(/(\d+)\s*$/);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  const nextCompanySequence = Math.max(1002, maxCompanyCodeSuffix + 1);
+  const generatedCompanyCode = newCompany.name.trim()
+    ? `${buildCompanyCodePrefix(newCompany.name)}-${nextCompanySequence}`
+    : "";
+  const existingCompanySlugs = new Set(
+    (companiesQuery.data ?? []).map((company) => (company as any).slug ?? slugifyCompanyName(company.name ?? "")),
+  );
+  const baseCompanySlug = slugifyCompanyName(newCompany.name || "company");
+  let generatedCompanySlug = baseCompanySlug;
+  let slugSuffix = 2;
+  while (existingCompanySlugs.has(generatedCompanySlug)) {
+    generatedCompanySlug = `${baseCompanySlug}-${slugSuffix}`;
+    slugSuffix += 1;
+  }
+  if (!newCompany.name.trim()) generatedCompanySlug = "";
+  const assignedAdminUser = assignableUsers.find(
+    (profile) => profile.id === normalizeAdminUserId(selectedCompany?.admin_user_id ?? selectedCompany?.manager_user_id),
+  );
 
   const header = (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -978,11 +1041,15 @@ function CompanyPortal() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label>Company Name</Label>
-              <Input className="mt-1" value={newCompany.name} onChange={(e) => updateNewCompany({ name: e.target.value })} />
+              <Input className="mt-1" value={newCompany.name} onChange={(e) => updateNewCompany({ name: e.target.value })} placeholder="Safari Hypermart" />
             </div>
             <div>
-              <Label>Company Code / Slug</Label>
-              <Input className="mt-1" value={newCompany.company_code} onChange={(e) => updateNewCompany({ company_code: e.target.value })} placeholder="acme-qatar" />
+              <Label>Company Code (auto-generated)</Label>
+              <Input className="mt-1 font-mono" readOnly value={generatedCompanyCode} placeholder="Enter company name" />
+            </div>
+            <div>
+              <Label>Company Slug (auto-generated)</Label>
+              <Input className="mt-1 font-mono" readOnly value={generatedCompanySlug} placeholder="company-slug" />
             </div>
             <div>
               <Label>Subscription Status</Label>
@@ -1257,8 +1324,11 @@ function CompanyPortal() {
                     <Input className="mt-1" value={companyForm.name} onChange={(e) => updateCompanyForm({ name: e.target.value })} />
                   </div>
                   <div>
-                    <Label>Company Code / Slug</Label>
-                    <Input className="mt-1" value={companyForm.company_code} onChange={(e) => updateCompanyForm({ company_code: e.target.value })} placeholder="acme-qatar" />
+                    <Label>Company ID</Label>
+                    <div className="mt-1 flex h-10 items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3">
+                      <Badge variant="secondary" className="font-mono text-sm">{selectedCompany.company_code || "—"}</Badge>
+                      <span className="truncate text-xs text-muted-foreground">Active Company Code</span>
+                    </div>
                   </div>
                   <div>
                     <Label>Subscription Status</Label>
@@ -1304,7 +1374,14 @@ function CompanyPortal() {
                       <Input type="number" min={1} className="mt-1" value={companyForm.seat_limit} onChange={(e) => updateCompanyForm({ seat_limit: Number(e.target.value) || 1 })} />
                     </div>
                     <div className="min-w-[220px] flex-1">
-                      <Label>Assigned Corporate Admin</Label>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Label>Assigned Corporate Admin</Label>
+                        {assignedAdminUser && (
+                          <Badge variant="secondary" className="max-w-full truncate text-xs">
+                            {formatUserWithEmployeeId(assignedAdminUser)}
+                          </Badge>
+                        )}
+                      </div>
                       <Select
                         value={normalizeAdminUserId(selectedCompany.admin_user_id ?? selectedCompany.manager_user_id) ?? "none"}
                         onValueChange={(value) => void assignCorporateAdmin(normalizeAdminUserId(value))}
@@ -1315,7 +1392,7 @@ function CompanyPortal() {
                           <SelectItem value="none">Unassigned</SelectItem>
                           {assignableUsers.map((profile) => (
                             <SelectItem key={profile.id} value={profile.id}>
-                              {profile.full_name}{profile.email ? ` · ${profile.email}` : ""}
+                              {formatUserWithEmployeeId(profile)}
                             </SelectItem>
                           ))}
                         </SelectContent>

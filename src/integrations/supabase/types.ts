@@ -153,6 +153,7 @@ export type Database = {
           name: string
           plan_id: string | null
           seat_limit: number
+          slug: string | null
           status: string
           stripe_payment_intent: string | null
           stripe_session_id: string | null
@@ -178,6 +179,7 @@ export type Database = {
           name: string
           plan_id?: string | null
           seat_limit?: number
+          slug?: string | null
           status?: string
           stripe_payment_intent?: string | null
           stripe_session_id?: string | null
@@ -202,6 +204,7 @@ export type Database = {
           name?: string
           plan_id?: string | null
           seat_limit?: number
+          slug?: string | null
           status?: string
           stripe_payment_intent?: string | null
           stripe_session_id?: string | null
