@@ -162,6 +162,7 @@ function CompanyPortal() {
   const [addBusy, setAddBusy] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
+  const [assignExistingId, setAssignExistingId] = useState("");
   const [employeeForm, setEmployeeForm] = useState({
     full_name: "",
     email: "",
@@ -660,6 +661,25 @@ function CompanyPortal() {
     ]);
   };
 
+  const assignExistingStaff = async (userId: string) => {
+    if (!companyId || linkBusy || !userId) return;
+    setLinkBusy(true);
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ company_id: companyId })
+      .eq("id", userId)
+      .select("id");
+    setLinkBusy(false);
+    if (error) return toast.error(`Unable to assign staff: ${error.message}`);
+    if (!data?.length) return toast.error("Unable to assign staff: no profile row was updated.");
+    toast.success("Existing staff assigned to this company");
+    setAssignExistingId("");
+    await Promise.all([
+      invalidateCompany(),
+      qc.invalidateQueries({ queryKey: ["unlinked-users"] }),
+    ]);
+  };
+
   const updateEmployeeDepartment = async (employee: Employee, department: string) => {
     if (!companyId) return;
     const nextDepartment = department === "unassigned" ? null : department;
@@ -819,6 +839,7 @@ function CompanyPortal() {
   const selectedCompany = companyQuery.data;
   const statusOptions = Array.from(new Set(["active", "trial", "suspended", companyForm.status].filter(Boolean)));
   const employeeNameById = new Map(employees.map((employee) => [employee.id, employee.full_name]));
+  const unassignedStaff = assignableUsers.filter((profile) => !employees.some((employee) => employee.id === profile.id));
 
   const header = (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1323,6 +1344,32 @@ function CompanyPortal() {
                 <p className="text-sm text-muted-foreground">Used {used} of {seatLimit} seats · Manage roles, departments, status, and per-user duty overrides.</p>
               </CardHeader>
               <CardContent>
+                <div className="mb-3 rounded-xl border border-border/60 bg-background/40 p-3">
+                  <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Assign Existing Staff</Label>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Select value={assignExistingId || undefined} onValueChange={setAssignExistingId} disabled={linkBusy || unassignedStaff.length === 0}>
+                      <SelectTrigger className="min-w-[240px] flex-1 sm:max-w-md">
+                        <SelectValue placeholder={unassignedStaff.length ? "Select user not in this company" : "All users are already in this company"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {unassignedStaff.map((profile) => (
+                          <SelectItem key={profile.id} value={profile.id}>
+                            {profile.full_name}{profile.email ? ` · ${profile.email}` : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="sm"
+                      disabled={linkBusy || !assignExistingId}
+                      onClick={() => void assignExistingStaff(assignExistingId)}
+                      className="gradient-primary border-0 text-primary-foreground"
+                    >
+                      Assign to company
+                    </Button>
+                  </div>
+                  <p className="mt-1.5 text-xs text-muted-foreground">Updates the selected user's company to {selectedCompany.name} without changing their other profile fields.</p>
+                </div>
                 <div className="overflow-x-auto rounded-xl border border-border/60">
                   <table className="w-full text-sm">
                     <thead className="text-left text-muted-foreground">

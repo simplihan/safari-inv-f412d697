@@ -35,7 +35,7 @@ export const Route = createFileRoute("/app/staff")({
 });
 
 function Staff() {
-  const { user, profile, canManage, isAdmin, isManager, hasPermission, hasEditPermission, hasGlobalPermission } = useAuth();
+  const { user, profile, canManage, isAdmin, isSuperAdmin, isManager, hasPermission, hasEditPermission, hasGlobalPermission } = useAuth();
   const allowed = canManage || hasPermission("manage_staff");
   const canEdit = isAdmin || isManager || hasEditPermission("manage_staff");
   const setActive = useServerFn(adminSetActive);
@@ -228,7 +228,7 @@ function Staff() {
           </Card>
         ); })}
       </div>
-      <EditDialog user={editing} onClose={() => setEditing(null)} onSaved={load} isAdmin={isAdmin} canEditEmail={isAdmin || isManager} />
+      <EditDialog user={editing} onClose={() => setEditing(null)} onSaved={load} isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} canEditEmail={isAdmin || isManager} />
       {creating && <AddUserErrorBoundary onClose={() => setCreating(false)}><CreateDialog
         isAdmin={isAdmin}
         canAssignAnyDepartment={isAdmin || (!isManager && (hasGlobalPermission("manage_staff") || hasGlobalPermission("cross_department")))}
@@ -244,19 +244,30 @@ function Staff() {
   );
 }
 
-function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
+function EditDialog({ user, onClose, onSaved, isAdmin, isSuperAdmin, canEditEmail }: any) {
   const [form, setForm] = useState<any>(null);
   const [roles, setRoles] = useState<string[]>(["staff"]);
   const [newPwd, setNewPwd] = useState("");
   const [extraDepts, setExtraDepts] = useState<string[]>([]);
   const [origEmail, setOrigEmail] = useState<string>("");
   const [origDepts, setOrigDepts] = useState<string[]>([]);
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
+  const safeCompanies = Array.isArray(companies) ? companies : [];
   const resetPwd = useServerFn(adminResetPassword);
   const setRolesFn = useServerFn(adminSetRoles);
   const updateEmailFn = useServerFn(adminUpdateEmail);
   const setDeptsFn = useServerFn(adminSetDepartments);
   const { names: deptNames } = useDepartments();
   const safeDeptNames = Array.isArray(deptNames) ? deptNames : [];
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    let cancelled = false;
+    supabase.from("companies").select("id, name").order("name").then(({ data, error }) => {
+      if (cancelled) return;
+      setCompanies(error ? [] : ((data ?? []) as { id: string; name: string }[]));
+    });
+    return () => { cancelled = true; };
+  }, [isSuperAdmin]);
   useEffect(() => {
     if (user) {
       setForm({
@@ -268,6 +279,7 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
         email: user.email,
         birth_date: user.birth_date,
         gender: user.gender ?? "",
+        company_id: user.company_id ?? null,
       });
       setRoles(user.roles?.length ? user.roles : ["staff"]);
       setNewPwd("");
@@ -303,6 +315,7 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
       status?: "approved" | "pending" | "rejected";
       birth_date?: string | null;
       gender?: string | null;
+      company_id?: string | null;
     } = {};
     if (rawPatch.full_name !== undefined) patch.full_name = rawPatch.full_name;
     if (rawPatch.sgc_id !== undefined) patch.sgc_id = rawPatch.sgc_id;
@@ -311,6 +324,7 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
     if (rawPatch.status !== undefined) patch.status = rawPatch.status;
     if (rawPatch.birth_date !== undefined) patch.birth_date = rawPatch.birth_date;
     if (rawPatch.gender !== undefined) patch.gender = rawPatch.gender;
+    if (isSuperAdmin && rawPatch.company_id !== undefined) patch.company_id = rawPatch.company_id || null;
     const { data: updatedRows, error } = await supabase
       .from("profiles")
       .update(patch)
@@ -392,6 +406,21 @@ function EditDialog({ user, onClose, onSaved, isAdmin, canEditEmail }: any) {
               <SelectContent><SelectItem value="none">Not specified</SelectItem><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent>
             </Select>
           </div>
+          {isSuperAdmin && (
+            <div>
+              <Label>Company</Label>
+              <Select
+                value={form.company_id || "unassigned"}
+                onValueChange={(value) => setForm({ ...form, company_id: value === "unassigned" ? null : value })}
+              >
+                <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                  {safeCompanies.map((company) => <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div>
             <Label>Department</Label>
             <Select value={form.department ?? "__none__"} onValueChange={(v) => setForm({ ...form, department: v === "__none__" ? null : v })}>
